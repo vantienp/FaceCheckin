@@ -1,5 +1,7 @@
 # Internal Check-in System
 
+## HAPPY NEW YEAR 2026 ****\*****
+
 ## Project Overview
 
 This project is designed to facilitate the company's internal check-in system using security cameras. The system verifies employee check-ins and integrates with the company's internal systems.
