@@ -78,6 +78,11 @@ models:
 
 recognition:
   similarity_threshold: 0.45
+  embedding_dim: 512
+
+storage:
+  faiss_index: data/faiss.index
+  id_map: data/id_map.pkl
 
 checkin:
   anti_spam_seconds: 60
@@ -394,6 +399,221 @@ if __name__ == "__main__":
     main()
 ```
 
+# Module FAISS
+
+Nội dung:
+
+1️⃣ `vector_index.py` --- wrapper FAISS\
+2️⃣ cập nhật `embedding_db.py`\
+3️⃣ ví dụ tích hợp vào service\
+4️⃣ requirements bổ sung\
+5️⃣ guideline vận hành
+
+---
+
+# 📦 app/recognition/vector_index.py
+
+```python
+import faiss
+import numpy as np
+import pickle
+from pathlib import Path
+from threading import Lock
+
+
+class FaissVectorIndex:
+    """
+    FAISS IndexFlatIP wrapper
+    - cosine similarity via normalized vectors
+    - CPU only
+    - thread-safe add/search
+    """
+
+    def __init__(self, dim: int, index_path: str, id_map_path: str):
+        self.dim = dim
+        self.index_path = Path(index_path)
+        self.id_map_path = Path(id_map_path)
+
+        self.index = faiss.IndexFlatIP(dim)
+        self.id_map: list[str] = []
+
+        self.lock = Lock()
+
+    # ---------- lifecycle ----------
+
+    def load(self):
+        if self.index_path.exists():
+            self.index = faiss.read_index(str(self.index_path))
+
+        if self.id_map_path.exists():
+            with open(self.id_map_path, "rb") as f:
+                self.id_map = pickle.load(f)
+
+    def save(self):
+        with self.lock:
+            faiss.write_index(self.index, str(self.index_path))
+            with open(self.id_map_path, "wb") as f:
+                pickle.dump(self.id_map, f)
+
+    # ---------- core ops ----------
+
+    def add(self, vector: np.ndarray, employee_id: str):
+        vector = self._normalize(vector)
+
+        with self.lock:
+            self.index.add(vector.astype(np.float32))
+            self.id_map.append(employee_id)
+
+    def search(self, vector: np.ndarray, k: int = 1):
+        if self.index.ntotal == 0:
+            return None, 0.0
+
+        vector = self._normalize(vector)
+
+        scores, indices = self.index.search(
+            vector.astype(np.float32), k
+        )
+
+        idx = int(indices[0][0])
+        score = float(scores[0][0])
+
+        if idx < 0 or idx >= len(self.id_map):
+            return None, 0.0
+
+        return self.id_map[idx], score
+
+    # ---------- utils ----------
+
+    @staticmethod
+    def _normalize(vec: np.ndarray):
+        vec = vec.reshape(1, -1)
+        norm = np.linalg.norm(vec, axis=1, keepdims=True) + 1e-12
+        return vec / norm
+
+    def size(self):
+        return self.index.ntotal
+```
+
+---
+
+# 📦 app/recognition/embedding_db.py (FAISS backend)
+
+Thay thế file cũ bằng version này.
+
+```python
+import numpy as np
+from app.recognition.vector_index import FaissVectorIndex
+
+
+class EmbeddingDB:
+    """
+    High-level DB abstraction.
+    Cho phép đổi backend mà service không phải sửa code.
+    """
+
+    def __init__(
+        self,
+        dim: int = 512,
+        index_path: str = "data/faiss.index",
+        id_map_path: str = "data/id_map.pkl",
+        similarity_threshold: float = 0.45,
+    ):
+        self.index = FaissVectorIndex(dim, index_path, id_map_path)
+        self.threshold = similarity_threshold
+
+    def load(self):
+        self.index.load()
+
+    def save(self):
+        self.index.save()
+
+    def add(self, employee_id: str, vector: np.ndarray):
+        self.index.add(vector, employee_id)
+
+    def search(self, vector: np.ndarray):
+        eid, score = self.index.search(vector, k=1)
+
+        if eid is None:
+            return None, score
+
+        if score < self.threshold:
+            return None, score
+
+        return eid, score
+
+    def size(self):
+        return self.index.size()
+```
+
+---
+
+# 🔌 Cách tích hợp vào project
+
+## init trong main.py
+
+```python
+from app.recognition.embedding_db import EmbeddingDB
+from app.config.settings import settings
+
+db = EmbeddingDB(
+    dim=512,
+    similarity_threshold=settings.get("recognition", "similarity_threshold"),
+)
+
+db.load()
+```
+
+---
+
+## dùng trong EnrollmentService
+
+```python
+def enroll(self, employee_id, frame):
+    results = self.pipeline.process(frame)
+    if not results:
+        return False
+
+    embedding = results[0].embedding
+    self.db.add(employee_id, embedding)
+    self.db.save()
+    return True
+```
+
+---
+
+## dùng trong CheckinService
+
+```python
+eid, score = self.db.search(embedding)
+
+if eid:
+    print("CHECKIN:", eid, score)
+```
+
+---
+
+# 🧠 Quy ước vận hành cho team
+
+### 1\. Không add vector chưa normalize
+
+Module đã normalize nhưng rule vẫn nên giữ.
+
+### 2\. Load DB khi app start
+
+Không load mỗi lần search.
+
+### 3\. Save DB sau enrollment
+
+Checkin không được ghi index.
+
+### 4\. Không multi-process write index
+
+Nếu cần concurrency → queue write.
+
+### 5\. Threshold tuning sau khi test thực tế
+
+PoC nên log score để calibrate.
+
 ---
 
 # 📦 REQUIREMENTS
@@ -403,6 +623,7 @@ onnxruntime
 opencv-python
 numpy
 pyyaml
+faiss-cpu
 ```
 
 ---
