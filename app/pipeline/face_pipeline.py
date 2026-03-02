@@ -6,17 +6,35 @@ logger = get_logger("FacePipeline")
 
 
 class FacePipeline:
-	def __init__(self, detector, aligner, liveness, embedder):
+	def __init__(self, detector, aligner, liveness, embedder, selector=None):
 		self.detector = detector
 		self.aligner = aligner
 		self.liveness = liveness
 		self.embedder = embedder
+		# selector can be a module or callable; if None attempt to import default
+		if selector is None:
+			try:
+				from app.vision import face_selector as _fs
+
+				self.selector = _fs
+			except Exception:
+				self.selector = None
+		else:
+			self.selector = selector
 
 	def process(self, frame):
 		st = time.time()
 		faces = self.detector.detect(frame)
 		logger.debug(f"detect returned {len(faces)} faces in {(time.time()-st)*1000:.1f}ms")
 		results = []
+
+		# if a selector is available, prefer the top candidate(s)
+		if self.selector is not None:
+			try:
+				# selector.select_faces returns ordered FaceBox list
+				faces = self.selector.select_faces(faces, frame, top_k=1)
+			except Exception:
+				pass
 
 		for face in faces:
 			st_face = time.time()

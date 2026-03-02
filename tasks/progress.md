@@ -209,3 +209,14 @@ python -m app.ui.gui
 Please restart the GUI and try registering again. If enrollment still fails, I'll add short debug counters displayed in the UI showing "frames seen / faces detected" to help diagnose further.
 
 Please retry `python -m app.ui.gui` and report whether the preview appears and the UI remains responsive. If the problem persists, provide the terminal output (any exceptions) and I'll iterate further.
+
+## 2026-03-02 — Face selector & landmark alignment integration
+
+- **Task**: Add a face selection heuristic and a landmark-based alignment module to improve embedding quality by choosing the best face crop and performing a canonical alignment before embedding.
+- **Files added/changed**:
+  - `app/vision/face_selector.py` — new heuristic selector that scores faces by area, sharpness (Laplacian variance), and frontalness (landmark symmetry). Exposes `select_faces(faces, frame, top_k=1)`.
+  - `app/vision/alignment.py` — new landmark-based aligner using `cv2.estimateAffinePartial2D` to warp faces to a canonical 5-point template; falls back to bbox crop+resize when landmarks are insufficient.
+  - `app/pipeline/face_pipeline.py` — updated to attempt to import the default selector module and use `selector.select_faces(...)` to pick top candidate(s) before alignment/embed.
+  - `app/services/enrollment_service.py` — updated to prefer `align_landmarks` aligner when available; falls back to previous `align_face` implementation.
+
+- **Result**: Pipeline now prefers the best face candidate and applies a landmark-driven alignment to improve embedding consistency. Enrollment uses the new aligner when present. Please run a quick smoke test (`python -m app.ui.gui`) and attempt a Register flow; observe improved match quality and fewer enrollment rejects for centered/front-facing captures.

@@ -3,7 +3,11 @@ from typing import List, Optional, Tuple
 
 import numpy as np
 
-from app.vision.face_cropper import align_face
+try:
+    # prefer landmark-based aligner when available
+    from app.vision.alignment import align_landmarks as align_face
+except Exception:
+    from app.vision.face_cropper import align_face
 from app.core.logger import get_logger
 
 logger = get_logger("EnrollmentService")

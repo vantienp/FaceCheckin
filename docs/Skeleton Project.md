@@ -656,3 +656,254 @@ Thứ tự code ngay:
 4️⃣ chạy inference từ ảnh\
 5️⃣ hoàn thành Enrollment\
 6️⃣ build Checkin realtime
+
+---
+
+# MODULE face selector + alignment
+
+---
+
+# VỊ TRÍ TRONG PROJECT
+
+```
+app/
+├── vision/
+│   ├── face_selector.py
+│   └── face_aligner.py
+```
+
+# 🎯 1 --- CHỌN BEST FACE
+
+Tiêu chí production:
+
+```code
+quality = bbox_area_ratio × detection_score
+```
+
+Nếu sau này cần nâng cấp → thêm frontal score.
+
+---
+
+## 📦 app/vision/face_selector.py
+
+```python
+import numpy as np
+from app.core.types import FaceBox
+
+
+class FaceSelector:
+    """
+    Select best face for embedding.
+    Designed for single-user terminal.
+    """
+
+    def __init__(
+        self,
+        min_area_ratio: float = 0.01,
+        min_score: float = 0.5,
+    ):
+        self.min_area_ratio = min_area_ratio
+        self.min_score = min_score
+
+    def select(self, faces: list[FaceBox], frame_shape):
+        if not faces:
+            return None
+
+        h, w = frame_shape[:2]
+        frame_area = w * h
+
+        best_face = None
+        best_quality = -1
+
+        for face in faces:
+            x1, y1, x2, y2 = face.bbox
+            area = max(0, x2 - x1) * max(0, y2 - y1)
+            area_ratio = area / frame_area
+
+            if area_ratio < self.min_area_ratio:
+                continue
+
+            if face.score < self.min_score:
+                continue
+
+            quality = area_ratio * face.score
+
+            if quality > best_quality:
+                best_quality = quality
+                best_face = face
+
+        return best_face
+```
+
+---
+
+# 🎯 2 --- 5-POINT FACE ALIGNMENT
+
+Đây là chuẩn alignment của MobileFaceNet / ArcFace.
+
+Nguyên lý:
+
+```code
+source_landmarks → target_template
+→ estimate affine transform
+→ warp face về canonical position
+→ output 112×112
+```
+
+---
+
+## 📦 app/vision/face_aligner.py
+
+```python
+import numpy as np
+import cv2
+
+
+class FaceAligner:
+    """
+    5-point landmark alignment
+    Output face ready for MobileFaceNet
+    """
+
+    def __init__(self, output_size=112):
+        self.output_size = output_size
+
+        # Template chuẩn cho 112x112
+        self.template = np.array([
+            [38.2946, 51.6963],
+            [73.5318, 51.5014],
+            [56.0252, 71.7366],
+            [41.5493, 92.3655],
+            [70.7299, 92.2041],
+        ], dtype=np.float32)
+
+    def align(self, image, landmarks):
+        """
+        image: full frame
+        landmarks: shape (5,2) absolute pixel coords
+        """
+
+        src = landmarks.astype(np.float32)
+        dst = self.template
+
+        M = self._estimate_affine(src, dst)
+
+        aligned = cv2.warpAffine(
+            image,
+            M,
+            (self.output_size, self.output_size),
+            flags=cv2.INTER_LINEAR,
+            borderValue=0
+        )
+
+        return aligned
+
+    def _estimate_affine(self, src, dst):
+        """
+        Estimate similarity transform using least squares.
+        Equivalent to ArcFace alignment.
+        """
+
+        src_mean = np.mean(src, axis=0)
+        dst_mean = np.mean(dst, axis=0)
+
+        src_centered = src - src_mean
+        dst_centered = dst - dst_mean
+
+        U, S, Vt = np.linalg.svd(
+            src_centered.T @ dst_centered
+        )
+
+        R = (U @ Vt).T
+
+        scale = np.sum(dst_centered * (src_centered @ R)) / \
+                np.sum(src_centered ** 2)
+
+        M = np.zeros((2, 3), dtype=np.float32)
+        M[:2, :2] = scale * R
+        M[:, 2] = dst_mean - scale * R @ src_mean
+
+        return M
+```
+
+---
+
+# 🔌 CẬP NHẬT FACE PIPELINE
+
+Bạn nên thay pipeline hiện tại bằng version này.
+
+## 📦 app/pipeline/face_pipeline.py
+
+```python
+from app.core.types import FaceResult
+
+
+class FacePipeline:
+    def __init__(
+        self,
+        detector,
+        selector,
+        aligner,
+        liveness,
+        embedder,
+    ):
+        self.detector = detector
+        self.selector = selector
+        self.aligner = aligner
+        self.liveness = liveness
+        self.embedder = embedder
+
+    def process(self, frame):
+        faces = self.detector.detect(frame)
+
+        best_face = self.selector.select(
+            faces,
+            frame.shape
+        )
+
+        if best_face is None:
+            return []
+
+        aligned = self.aligner.align(
+            frame,
+            best_face.landmark
+        )
+
+        real = self.liveness.is_real(aligned)
+
+        embedding = None
+        if real:
+            embedding = self.embedder.embed(aligned)
+
+        return [
+            FaceResult(
+                bbox=best_face.bbox,
+                embedding=embedding,
+                liveness=real,
+                tracker_id=None
+            )
+        ]
+```
+
+---
+
+# ⚙️ CONFIG GỢI Ý
+
+```yaml
+vision:
+  min_face_area_ratio: 0.01
+  min_detection_score: 0.5
+  align_size: 112
+```
+
+---
+
+# 🚀 TÁC ĐỘNG SAU KHI THÊM MODULE NÀY
+
+Hệ thống của bạn bây giờ đạt mức production-ready về nhận diện:
+
+✔ loại bỏ nhầm khuôn mặt\
+✔ embedding ổn định\
+✔ threshold dễ tuning\
+✔ latency giảm\
+✔ hoạt động đúng với single-user terminal
