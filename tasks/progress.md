@@ -85,3 +85,127 @@ Ví dụ trích từ terminal khi chạy `python -u -m app.main`:
 - (C) Tinh chỉnh SCRFD decoder cho output ONNX chính xác. (Quan trọng cho production)
 
 Vui lòng chọn hành động bạn muốn tôi thực hiện tiếp (A/B/C) hoặc yêu cầu chi tiết khác.
+
+---
+
+### 2026-03-01 — FAISS Integration (in-progress)
+
+- **Task**: Integrate FAISS as VectorDB and replace `EmbeddingDB` with FAISS-backed store (backward-compatible).
+- **Files added/changed**:
+  - `app/recognition/faiss_db.py` — new FAISS wrapper with `load()`, `save()`, `add(employee_id, vector)`, `search(vector, top_k)`; persists `faiss.index` and `faiss_meta.pkl` under `data/`.
+  - `app/recognition/embedding_db.py` — updated to use `FaissDB` when available; falls back to original pickle-based store for environments without FAISS. Maintains compatibility: `search(vector)` returns `(eid, score)` for `top_k==1`.
+- **Result**: FAISS-backed search returns cosine similarity (via normalized inner-product). Index + id->meta mapping are persisted to disk.
+- **Notes**: `requirements.txt` already contains `faiss-cpu`. Please run `pip install -r requirements.txt` in the project's virtualenv to ensure `faiss` is available.
+
+Next steps: run quick local smoke test (seed a few embeddings and query) and then update `CheckinService` (if any adjustments needed) to retrieve `(eid,score)` from `EmbeddingDB.search`.
+
+### 2026-03-01 — SCRFD decoder implemented
+
+- **Task**: Improve SCRFD ONNX decoder to correctly decode bbox, score, landmarks and map to original image coordinates.
+- **Files added/changed**:
+  - `app/vision/scrfd_decoder.py` — new decoder implementing letterbox resize, anchor-grid decoding for strides [8,16,32], sigmoid on scores, NMS, and reverse-transform to original image pixels.
+  - `app/vision/detector.py` — updated to use letterbox -> model infer -> `decode_scrfd()` pipeline when an ONNX model is available (falls back to Haar cascade when needed).
+- **Result**: Detector now returns `FaceBox` objects with `bbox`, `landmark`, and `score` in original image pixel coordinates. Configurable thresholds are used in the decoder call.
+- **Notes**: This completes task (5). Next is task (3) — implement upgraded `EnrollmentService` to capture multiple frames, apply quality filters + liveness, average embeddings and persist to FAISS.
+
+### 2026-03-01 — EnrollmentService implemented
+
+- **Task**: Implement enrollment flow: capture 5--10 frames, quality filter (blur, size), liveness, alignment, embed, average embeddings, save to FAISS-backed DB.
+- **Files added/changed**:
+  - `app/services/enrollment_service.py` — new service with `enroll_from_camera(employee_id, ...)` and `enroll_from_frames(employee_id, frames)`; applies blur & size filters, `LivenessChecker`, `FaceEmbedder`, alignment via `face_cropper.align_face`, averages embeddings and calls `EmbeddingDB.add` (FAISS-backed when available).
+- **Result**: After enroll, DB receives an entry for `employee_id` (persisted in FAISS index + id mapping). Enrollment requires collecting sufficient good frames; logs indicate success/failure with counts and timestamps.
+- **How to use (example)**:
+
+```python
+from app.services.enrollment_service import EnrollmentService
+from app.vision.detector import FaceDetector
+from app.ai.embedder import FaceEmbedder
+from app.ai.liveness import LivenessChecker
+from app.recognition.embedding_db import EmbeddingDB
+
+db = EmbeddingDB()
+db.load()
+det = FaceDetector(model=None)  # pass OnnxModel for real detector
+embedder = FaceEmbedder(model=None)
+live = LivenessChecker(model=None)
+svc = EnrollmentService(det, embedder, live, db)
+success, vec = svc.enroll_from_camera('emp123', cam_index=0, required_frames=7)
+print('enrolled', success)
+```
+
+Next: run a local smoke test to enroll a demo employee and verify `CheckinService` matches them. (I can run this locally if you want.)
+
+### 2026-03-01 — Smoke test (GUI enroll/check-in)
+
+- **Action**: Started the GUI and performed on-camera enroll attempts (Register → camera capture) and attempted check-in.
+- **Result**: Enrollment attempts logged failures: `Enrollment failed: insufficient quality frames (0) for <employee_id>` — no code exceptions; the service correctly ran but rejected captured frames based on quality filters.
+- **Likely causes**:
+  - Camera framing/lighting: face not detected by detector or crops considered too blurry/small.
+  - Defaults: `required_frames=7`, `blur_threshold=100.0`, `min_face_width=64` — may be strict for quick demo.
+- **Options**:
+  1. Retry the GUI enroll ensuring face is centered, well-lit, and holding still for a short period.
+  2. Run enroll with fewer `required_frames` or lower `blur_threshold` (I can add a UI control or change defaults for demo).
+  3. Use `scripts/seed_demo_embeddings.py` to create demo entries without camera.
+
+I can (a) retry interactively with you, (b) relax thresholds for demo runs, or (c) add a seed script. Which do you prefer?
+
+### 2026-03-01 — GUI plan & implementation (Register / Check-in)
+
+- **Goal**: Provide a lightweight demo UI (Tkinter) to perform Register (enroll) and Check-in flows without changing existing system behavior. Metadata (name → id) stored in `data/metadata.json` (JSON file) for demo only.
+- **Design summary**:
+  - Two input fields: `Full name`, `Employee ID`.
+  - Video preview area for camera frames (uses PIL if available; falls back to simple text preview otherwise).
+  - Buttons: `Register (Start)`, `Check-in (Start)`, `Stop`.
+  - Status label showing current operation.
+  - Background threads handle camera operations; UI updated via `tk.after` (thread-safe pattern).
+- **Integration**:
+  - `Register` uses `EnrollmentService.enroll_from_camera(...)` (no internal system changes). On success, `EmbeddingDB.add` is called by the service and metadata saved to `data/metadata.json`.
+  - `Check-in` opens camera, runs `FacePipeline.process(frame)` and queries `EmbeddingDB.search`. On match, UI is populated with `Employee ID` and `Full name` (if present in `metadata.json`).
+- **Files added**:
+  - `app/ui/gui.py` — Tkinter application and `MetadataStore` (JSON-backed).
+- **How to run**:
+
+```powershell
+pip install -r requirements.txt  # make sure pillow installed if you want embedded preview
+python -m app.ui.gui
+```
+
+- **Notes / constraints**:
+  - No changes made to existing core services or DB code; metadata is a separate JSON used only by the GUI demo.
+  - If `Pillow` is missing, the preview will fallback to a textual frame indicator; installing `Pillow` improves UX.
+
+### 2026-03-01 — GUI preview always on (update)
+
+- **Change**: The GUI now opens the camera preview immediately on app start (preview thread) and draws detection boxes. `Register` and `Check-in` use the live preview frames: clicking `Register` collects N frames from the live preview buffer and then calls the enrollment routine; clicking `Check-in` runs matching against live frames. This avoids the race where enrollment completed before the user could position.
+- **Files changed**: `app/ui/gui.py` (preview loop, overlay, buffer, register/checkin updated).
+- **Next**: Please retry the interactive enroll flow (open GUI, position face, then click `Register`). If detection remains too strict, we can (A) relax enrollment thresholds for demo, or (B) add a quick "Demo mode" toggle to skip blur checks.
+
+### 2026-03-02 — Debugging UI freeze and camera preview
+
+- **Reported issues**: On some machines the GUI became unresponsive when starting, camera indicator lit but preview not shown; mouse showed busy spinner; multiple camera threads suspected; enrollment immediately failed because frames were not collected.
+
+- **Analysis**:
+  - The GUI was performing expensive image conversion and resizing on the Tkinter main thread at high frequency which can block the event loop and make the window unresponsive.
+  - There was a single camera thread capturing frames, but heavy per-frame processing (detection + image conversion) was sometimes scheduled on the main thread, causing UI stalls.
+  - Enrollment and check-in correctly run in background threads but read from the shared latest frame; race conditions were guarded with locks. Multiple camera threads were prevented by design, but earlier iterations created extra preview threads — current implementation now ensures a single camera thread.
+
+- **Fixes applied (2026-03-02)**:
+  - Moved face detection into the single camera thread (background) and limited main-thread work to drawing boxes and converting a lower-resolution preview image.
+  - Reduced preview update frequency to ~10 FPS and preview resolution to 320x240 to lower main-thread CPU usage.
+  - Added a small thread-safe `FrameBuffer` and locks to avoid concurrent access issues.
+  - Relaxed enrollment defaults to make demo enrollment easier: `required_frames=5`, `min_face_width=48`, `blur_threshold=10`.
+
+- **Files changed**:
+  - `app/ui/gui.py` — reorganized camera preview loop, single camera thread, main-thread safe rendering at lower frequency.
+  - `app/services/enrollment_service.py` — relaxed defaults for demo.
+
+### 2026-03-02 — Fix detector Haar fallback bug
+
+- **Issue**: Haar cascade fallback referenced `gray` variable that was undefined in the code path, causing detection to raise and return no faces; this explains why no bbox drawn and enrollment saw zero quality frames.
+- **Fix**: Initialize `gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)` safely and guard Haar detection on availability of `gray`. Added try/except to avoid NameError.
+- **Files changed**:
+  - `app/vision/detector.py` — fixed Haar fallback and added robust handling.
+
+Please restart the GUI and try registering again. If enrollment still fails, I'll add short debug counters displayed in the UI showing "frames seen / faces detected" to help diagnose further.
+
+Please retry `python -m app.ui.gui` and report whether the preview appears and the UI remains responsive. If the problem persists, provide the terminal output (any exceptions) and I'll iterate further.

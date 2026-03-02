@@ -438,3 +438,8 @@ pyrightconfig.json
 .ionide
 
 # End of https://www.toptal.com/developers/gitignore/api/pydev,python,visualstudiocode,jupyternotebooks,pycharm,pycharm+iml,pycharm+all
+
+# Custom
+data/faiss_meta.pkl
+data/faiss.index
+data/metadata.json
