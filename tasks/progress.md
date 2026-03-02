@@ -220,3 +220,35 @@ Please retry `python -m app.ui.gui` and report whether the preview appears and t
   - `app/services/enrollment_service.py` — updated to prefer `align_landmarks` aligner when available; falls back to previous `align_face` implementation.
 
 - **Result**: Pipeline now prefers the best face candidate and applies a landmark-driven alignment to improve embedding consistency. Enrollment uses the new aligner when present. Please run a quick smoke test (`python -m app.ui.gui`) and attempt a Register flow; observe improved match quality and fewer enrollment rejects for centered/front-facing captures.
+
+## 2026-03-02 — Bug fixes: spurious small boxes + FAISS robustness
+
+- **Issue**: Multiple tiny bounding boxes (often around eyes) and the risk that FAISS index/id_map become misaligned causing incorrect matches.
+- **Investigation**: Followed the `docs/bug.md` checklist — examined `scrfd_decoder.py`, `app/recognition/faiss_db.py`, and `EmbeddingDB` glue. Found that tiny grid detections could survive decoding and NMS; FAISS add/search could be sensitive to array contiguity and ntotal/id_map mismatches.
+- **Fixes applied**:
+  - `app/vision/scrfd_decoder.py`: filter out extremely small boxes (relative to input size) before NMS to reduce spurious eye/skin detections.
+  - `app/recognition/faiss_db.py`: ensure vectors passed to FAISS are contiguous (`np.ascontiguousarray`) and add an ntotal vs id_map sanity adjustment during search to avoid out-of-range lookups.
+
+- **Result**: Decoder now removes tiny detections before NMS; FAISS add/search more robust to memory/layout issues and mapping mismatches. Please re-run a few enroll/check-in cycles and let me know if the "many small boxes" or "everyone matches the same person" issues still reproduce. If they do, I'll add per-step logging (save aligned crops, log embedding norms, print index.ntotal and id_map) to pinpoint remaining causes.
+
+## 2026-03-02 — Debugging instrumentation enabled
+
+- **Action**: Enabled temporary debug instrumentation to collect data useful for root-cause analysis. To turn on, set environment variable `IC_DEBUG=1` before running the app. When enabled the system will:
+  - Save aligned face crops to `data/debug/` as `aligned_<ts>_<x>_<y>.jpg`.
+  - Save embedding arrays (raw/pseudo) to `data/debug/` as `.npy` files and log their norms.
+  - Log FAISS `ntotal` and a sample of `id_map` when performing searches.
+
+- **Files changed**:
+  - `app/pipeline/face_pipeline.py` — save aligned crops and embedding arrays when `IC_DEBUG=1` and log embedding norms.
+  - `app/ai/embedder.py` — save raw/pseudo embeddings and log norms when `IC_DEBUG=1`.
+  - `app/recognition/faiss_db.py` — log `index.ntotal` and `id_map` sample when `IC_DEBUG=1`.
+
+- **How to run with debug**:
+
+```powershell
+& .icienv\Scripts\Activate.ps1
+setx IC_DEBUG 1
+python -u -m app.ui.gui
+```
+
+Remove the environment variable or set it to `0` to disable debug saves.

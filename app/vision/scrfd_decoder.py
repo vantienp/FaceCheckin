@@ -147,8 +147,23 @@ def decode_scrfd(outputs: List[np.ndarray], input_size: Tuple[int, int], origina
     if not boxes_all:
         return []
 
+    # filter out extremely small boxes (likely spurious detections around eyes)
     boxes_np = np.array(boxes_all, dtype=np.float32)
     scores_np = np.array(scores_all, dtype=np.float32)
+    kps_arr = kps_all
+
+    # compute minimal box size relative to input image
+    inp_w, inp_h = input_size
+    min_box = max(4.0, 0.01 * max(inp_w, inp_h))
+    ws = boxes_np[:, 2] - boxes_np[:, 0]
+    hs = boxes_np[:, 3] - boxes_np[:, 1]
+    keep_inds = np.where((ws >= min_box) & (hs >= min_box))[0]
+    if keep_inds.size == 0:
+        return []
+
+    boxes_np = boxes_np[keep_inds]
+    scores_np = scores_np[keep_inds]
+    kps_arr = [kps_arr[i] for i in keep_inds]
 
     keep = nms(boxes_np, scores_np, iou_threshold=iou_threshold)
 

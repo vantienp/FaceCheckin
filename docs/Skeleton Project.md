@@ -907,3 +907,307 @@ Hệ thống của bạn bây giờ đạt mức production-ready về nhận di
 ✔ threshold dễ tuning\
 ✔ latency giảm\
 ✔ hoạt động đúng với single-user terminal
+
+---
+
+# SQLite for metadata
+
+VỊ TRÍ TRONG PROJECT
+
+```code
+app/
+└── storage/
+    ├── sqlite_db.py
+    ├── employee_repo.py
+    └── checkin_repo.py
+```
+
+---
+
+# 🗄️ DATABASE SCHEMA
+
+## Bảng nhân viên
+
+```sql
+CREATE TABLE IF NOT EXISTS employees (
+    employee_id TEXT PRIMARY KEY,
+    full_name   TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+);
+```
+
+Bảng log checkin
+
+```sql
+CREATE TABLE IF NOT EXISTS checkin_logs (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id TEXT NOT NULL,
+    timestamp   TEXT NOT NULL,
+    device_id   TEXT,
+    FOREIGN KEY(employee_id) REFERENCES employees(employee_id)
+);
+```
+
+👉 timestamp dùng ISO 8601 (UTC).
+
+---
+
+# 📦 app/storage/sqlite_db.py
+
+```python
+import sqlite3
+from pathlib import Path
+from threading import Lock
+from contextlib import contextmanager
+
+
+class SQLiteDB:
+    """
+    Lightweight SQLite manager
+    - single file database
+    - thread-safe writes
+    - auto migration
+    """
+
+    def __init__(self, db_path: str = "data/app.db"):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+
+        self._lock = Lock()
+        self._init_db()
+
+    def _connect(self):
+        conn = sqlite3.connect(
+            self.db_path,
+            check_same_thread=False,
+            isolation_level=None  # autocommit mode
+        )
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _init_db(self):
+        with self._connect() as conn:
+            conn.executescript("""
+            PRAGMA journal_mode=WAL;
+
+            CREATE TABLE IF NOT EXISTS employees (
+                employee_id TEXT PRIMARY KEY,
+                full_name   TEXT NOT NULL,
+                created_at  TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS checkin_logs (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                employee_id TEXT NOT NULL,
+                timestamp   TEXT NOT NULL,
+                device_id   TEXT,
+                FOREIGN KEY(employee_id) REFERENCES employees(employee_id)
+            );
+            """)
+
+    @contextmanager
+    def get_conn(self):
+        conn = self._connect()
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    def execute_write(self, query, params=()):
+        with self._lock:
+            with self.get_conn() as conn:
+                conn.execute(query, params)
+
+    def execute_fetchone(self, query, params=()):
+        with self.get_conn() as conn:
+            cur = conn.execute(query, params)
+            return cur.fetchone()
+
+    def execute_fetchall(self, query, params=()):
+        with self.get_conn() as conn:
+            cur = conn.execute(query, params)
+            return cur.fetchall()
+```
+
+---
+
+# 👤 app/storage/employee_repo.py
+
+```python
+from datetime import datetime, timezone
+
+
+class EmployeeRepo:
+    def __init__(self, db):
+        self.db = db
+
+    def add(self, employee_id: str, full_name: str):
+        now = datetime.now(timezone.utc).isoformat()
+
+        self.db.execute_write(
+            """
+            INSERT OR REPLACE INTO employees (
+                employee_id, full_name, created_at
+            )
+            VALUES (?, ?, ?)
+            """,
+            (employee_id, full_name, now)
+        )
+
+    def get(self, employee_id: str):
+        row = self.db.execute_fetchone(
+            """
+            SELECT employee_id, full_name, created_at
+            FROM employees
+            WHERE employee_id = ?
+            """,
+            (employee_id,)
+        )
+
+        if not row:
+            return None
+
+        return {
+            "employee_id": row["employee_id"],
+            "full_name": row["full_name"],
+            "created_at": row["created_at"]
+        }
+
+    def exists(self, employee_id: str) -> bool:
+        row = self.db.execute_fetchone(
+            "SELECT 1 FROM employees WHERE employee_id = ?",
+            (employee_id,)
+        )
+        return row is not None
+```
+
+---
+
+# 🕒 app/storage/checkin_repo.py
+
+```python
+from datetime import datetime, timezone
+
+
+class CheckinRepo:
+    def __init__(self, db):
+        self.db = db
+
+    def log(self, employee_id: str, device_id: str | None = None):
+        ts = datetime.now(timezone.utc).isoformat()
+
+        self.db.execute_write(
+            """
+            INSERT INTO checkin_logs (
+                employee_id, timestamp, device_id
+            )
+            VALUES (?, ?, ?)
+            """,
+            (employee_id, ts, device_id)
+        )
+
+    def get_recent(self, employee_id: str, limit: int = 10):
+        rows = self.db.execute_fetchall(
+            """
+            SELECT employee_id, timestamp, device_id
+            FROM checkin_logs
+            WHERE employee_id = ?
+            ORDER BY timestamp DESC
+            LIMIT ?
+            """,
+            (employee_id, limit)
+        )
+
+        return [dict(row) for row in rows]
+```
+
+---
+
+# 🔌 TÍCH HỢP VÀO CHECKIN SERVICE
+
+```python
+from app.storage.sqlite_db import SQLiteDB
+from app.storage.employee_repo import EmployeeRepo
+from app.storage.checkin_repo import CheckinRepo
+
+class CheckinService:
+    def __init__(self, pipeline, vector_db, device_id="RPI-01"):
+        self.pipeline = pipeline
+        self.vector_db = vector_db
+        self.db = SQLiteDB()
+        self.employee_repo = EmployeeRepo(self.db)
+        self.checkin_repo = CheckinRepo(self.db)
+        self.device_id = device_id
+
+    def process(self, frame):
+        results = self.pipeline.process(frame)
+
+        for r in results:
+            if r.embedding is None:
+                continue
+
+            eid, score = self.vector_db.search(r.embedding)
+            if not eid:
+                continue
+
+            employee = self.employee_repo.get(eid)
+            if not employee:
+                continue
+
+            self.checkin_repo.log(eid, self.device_id)
+
+            print(
+                "CHECKIN:",
+                employee["employee_id"],
+                employee["full_name"],
+                score
+            )
+```
+
+---
+
+# ⚙️ CONFIG.YAML BỔ SUNG
+
+```yaml
+storage:
+  sqlite_path: data/app.db
+  device_id: RPI-01
+```
+
+---
+
+# 🧠 QUY TẮC VẬN HÀNH CHO TEAM
+
+### Khi enrollment
+
+- add embedding → FAISS
+
+- add employee metadata → SQLite
+
+### Khi checkin
+
+- nhận diện → FAISS
+
+- lookup info → SQLite
+
+- ghi log → SQLite
+
+### Backup
+
+- backup `faiss.index`
+
+- backup `id_map.pkl`
+
+- backup `app.db`
+
+---
+
+# 🚀 Trạng thái kiến trúc hiện tại
+
+Bạn đã có full storage stack chuẩn edge:
+
+✔ FAISS → nhận diện\
+✔ SQLite → metadata + log\
+✔ offline-ready\
+✔ Raspberry-compatible\
+✔ không cần server

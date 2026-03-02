@@ -1,8 +1,19 @@
 from app.core.types import FaceResult
 from app.core.logger import get_logger
 import time
+import os
+from pathlib import Path
 
 logger = get_logger("FacePipeline")
+
+# debug flag: set environment variable IC_DEBUG=1 to enable saving aligned crops and embeddings
+DEBUG_SAVE = os.getenv("IC_DEBUG", "0") == "1"
+DEBUG_DIR = Path(__file__).parents[2] / "data" / "debug"
+if DEBUG_SAVE:
+	try:
+		DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+	except Exception:
+		pass
 
 
 class FacePipeline:
@@ -44,6 +55,15 @@ class FacePipeline:
 			except Exception:
 				crop = frame
 
+			# debug: save aligned crop
+			if DEBUG_SAVE and crop is not None:
+				try:
+					fname = DEBUG_DIR / f"aligned_{int(time.time()*1000)}_{face.bbox[0]}_{face.bbox[1]}.jpg"
+					import cv2 as _cv2
+					_cv2.imwrite(str(fname), crop)
+				except Exception:
+					pass
+
 			real = False
 			try:
 				real = bool(self.liveness.is_real(crop))
@@ -57,6 +77,20 @@ class FacePipeline:
 					embedding = self.embedder.embed(crop)
 				except Exception as e:
 					logger.exception("Embedder failed: %s", e)
+
+				# debug: log embedding norm and optionally save
+				if DEBUG_SAVE and embedding is not None:
+					try:
+						import numpy as _np
+						norm = float(_np.linalg.norm(embedding))
+						logger.debug(f"Debug: embedding norm={norm} bbox={face.bbox}")
+						# save vector
+						try:
+							_np.save(str(DEBUG_DIR / f"emb_{int(time.time()*1000)}.npy"), embedding)
+						except Exception:
+							pass
+					except Exception:
+						pass
 
 			results.append(
 				FaceResult(bbox=face.bbox, embedding=embedding, liveness=real, tracker_id=None)

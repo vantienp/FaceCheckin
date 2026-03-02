@@ -10,7 +10,7 @@ class Settings:
 			"liveness": "models/MiniFASNetV2.onnx",
 			"embedder": "models/w600k_mbf.onnx",
 		},
-		"recognition": {"similarity_threshold": 0.75},
+		"recognition": {"similarity_threshold": 0.85},
 		"checkin": {"anti_spam_seconds": 60},
 		"camera": {"width": 1280, "height": 720},
 	}

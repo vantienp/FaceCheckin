@@ -3,6 +3,17 @@ logger = get_logger("FaceEmbedder")
 
 
 import numpy as np
+import os
+from pathlib import Path
+
+# debug flag: set IC_DEBUG=1 to save embedding arrays
+EMBED_DEBUG = os.getenv("IC_DEBUG", "0") == "1"
+EMBED_DEBUG_DIR = Path(__file__).parents[2] / "data" / "debug"
+if EMBED_DEBUG:
+	try:
+		EMBED_DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+	except Exception:
+		pass
 
 class FaceEmbedder:
 	def __init__(self, model=None, dim: int = 512):
@@ -53,6 +64,14 @@ class FaceEmbedder:
 				vec = np.asarray(out[0]).reshape(-1)
 				vec = vec.astype(np.float32)
 				norm = np.linalg.norm(vec) or 1.0
+				if EMBED_DEBUG:
+					try:
+						import time as _t
+						logger.debug(f"Debug: raw embedding norm={norm} shape={vec.shape}")
+						_np = np
+						_np.save(str(EMBED_DEBUG_DIR / f"embed_raw_{int(_t.time()*1000)}.npy"), vec)
+					except Exception:
+						pass
 				return vec / norm
 			except Exception as e:
 				logger.exception("embedder infer failed: %s", e)
@@ -65,4 +84,11 @@ class FaceEmbedder:
 			np.zeros(self.dim - 3, dtype=np.float32),
 		])
 		norm = np.linalg.norm(vec) or 1.0
+		if EMBED_DEBUG:
+			try:
+				import time as _t
+				logger.debug(f"Debug: pseudo embedding norm={norm} shape={vec.shape}")
+				np.save(str(EMBED_DEBUG_DIR / f"embed_pseudo_{int(_t.time()*1000)}.npy"), vec)
+			except Exception:
+				pass
 		return vec / norm
