@@ -1,13 +1,19 @@
-# INTERNAL CHECKIN – SYSTEM SKELETON (DEVELOPER GUIDE)
+# INTERNAL CHECKIN --- PROJECT SKELETON (DEV GUIDE)
 
-Tài liệu này mô tả **kiến trúc code + flow xử lý của hệ thống Face Recognition Checkin**.
+Tài liệu này mô tả **kiến trúc chuẩn của hệ thống Face Checkin** để dev mới có thể hiểu nhanh và implement đúng thứ tự.
 
-Thiết kế theo **pipeline architecture**:
+---
+
+# 1️⃣ SYSTEM OVERVIEW
+
+Hệ thống Face Checkin hoạt động theo pipeline:
 
 ```
 Camera
    ↓
-Face Detection
+Face Detector (SCRFD)
+   ↓
+Face Selector
    ↓
 Face Alignment
    ↓
@@ -15,94 +21,112 @@ Liveness Check
    ↓
 Face Embedding
    ↓
-Face Recognition
+Vector Search (FAISS)
    ↓
-Checkin / Enrollment Service
+Employee Lookup (SQLite)
    ↓
-External API / UI
+Checkin Log
+```
+
+Pipeline này được implement trong:
+
+FacePipeline.process(frame)
+
+---
+
+# 2️⃣ RUNTIME FLOW
+
+Flow runtime của ứng dụng:
+
+```
+main.py
+   ↓
+Camera.read()
+   ↓
+FacePipeline.process()
+   ↓
+CheckinService.process()\
+   ↓
+VectorDB.search()
+   ↓
+SQLite lookup
+   ↓
+Checkin log
 ```
 
 ---
 
-# 1. PROJECT STRUCTURE
+# 3️⃣ PROJECT STRUCTURE
 
 ```
 INTERNAL_CHECKIN/
-
-app/
 │
-├── main.py                     # Entry point
-│
-├── config/                     # Cấu hình hệ thống
-│   ├── settings.py
-│   └── config.yaml
-│
-├── core/                       # Core abstraction (không phụ thuộc business logic)
-│   ├── onnx_model.py
-│   ├── logger.py
-│   └── types.py
-│
-├── capture/                    # Camera input
-│   └── laptop_camera.py
-│
-├── vision/                     # Computer Vision layer
-│   ├── face_detector.py
-│   ├── face_aligner.py
-│   └── tracker.py
-│
-├── ai/                         # AI inference layer
-│   ├── liveness.py
-│   └── embedder.py
-│
-├── pipeline/                   # Main processing pipeline
-│   └── face_pipeline.py
-│
-├── recognition/                # Face recognition
-│   ├── embedding_db.py
-│   ├── vector_index.py
-│   └── matcher.py
-│
-├── services/                   # Business logic
-│   ├── enrollment_service.py
-│   ├── checkin_service.py
-│   └── anti_spam.py
-│
-├── integration/                # External API
-│   └── is_api_client.py
-│
-└── utils/                      # Helper utilities
-    ├── image_ops.py
-    └── profiler.py
-
-models/
-├── scrfd_500m.onnx
-├── minifasnet.onnx
-└── mobilefacenet.onnx
-
-data/
-├── embeddings.pkl
-├── faiss.index
-├── id_map.pkl
-└── logs/
-
-scripts/
-└── benchmark.py
-
-tests/
-
-requirements.txt
-README.md
+├── app/
+│   ├── main.py
+│   ├── config/
+│   │   ├── settings.py
+│   │   └── config.yaml
+│   ├── core/
+│   │   ├── onnx_model.py
+│   │   ├── logger.py
+│   │   └── types.py
+│   ├── capture/
+│   │   └── laptop_camera.py
+│   ├── vision/
+│   │   ├── face_detector.py
+│   │   ├── face_selector.py
+│   │   ├── face_aligner.py
+│   │   └── tracker.py
+│   ├── ai/
+│   │   ├── liveness.py
+│   │   └── embedder.py
+│   ├── pipeline/
+│   │   └── face_pipeline.py
+│   ├── recognition/
+│   │   ├── vector_index.py
+│   │   ├── embedding_db.py
+│   │   └── matcher.py
+│   ├── insigntface/  # code reference in InsightFace repo
+│   │   ├── arcface_onnx.py
+│   │   ├── face_align.py
+│   │   ├── model_store.py
+│   │   ├── retinaface.py
+│   │   ├── scrfd.py
+│   │   └── transform.py
+│   ├── storage/
+│   │   ├── sqlite_db.py
+│   │   ├── employee_repo.py
+│   │   └── checkin_repo.py
+│   ├── services/
+│   │   ├── enrollment_service.py
+│   │   ├── checkin_service.py
+│   │   └── anti_spam.py
+│   ├── integration/
+│   │   └── is_api_client.py
+│   └── utils/
+│       ├── image_ops.py
+│       └── profiler.py
+├── models/
+│   ├── scrfd_500m.onnx
+│   ├── minifasnet.onnx
+│   └── mobilefacenet.onnx
+├── data/
+│   ├── faiss.index
+│   ├── id_map.pkl
+│   ├── app.db
+│   └── logs/
+├── scripts/
+├── tests/
+└── requirements.txt
 ```
 
 ---
 
-# 2. CONFIGURATION SYSTEM
+# 4️⃣ CONFIGURATION SYSTEM
 
 ## config.yaml
 
-Tất cả config runtime nằm trong file này.
-
-```
+```yaml
 runtime:
   num_threads: 4
 
@@ -115,167 +139,119 @@ recognition:
   similarity_threshold: 0.45
   embedding_dim: 512
 
-storage:
-  faiss_index: data/faiss.index
-  id_map: data/id_map.pkl
-
-checkin:
-  anti_spam_seconds: 60
-
 camera:
   width: 1280
   height: 720
+
+storage:
+  faiss_index: data/faiss.index
+  id_map: data/id_map.pkl
+  sqlite_path: data/app.db
 ```
 
 ---
 
-## settings.py
+# 5️⃣ CORE LAYER
 
-Wrapper để đọc config.
+## types.py
+
+Định nghĩa các data structure dùng toàn hệ thống.
 
 ```python
-class Settings:
-    def get(self, *keys):
+@dataclass
+class FaceBox:
+    bbox: tuple
+    landmark: np.ndarray
+    score: float
+
+@dataclass
+class FaceResult:
+    bbox: tuple
+    embedding: np.ndarray | None
+    liveness: bool
+    tracker_id: int | None
+```
+
+---
+
+## onnx_model.py
+
+Wrapper để chạy ONNX model.
+
+```python
+class OnnxModel:
+
+    def __init__(self, model_path, num_threads=4):
         ...
 ```
 
-Usage:
+Rule:
 
 ```
-settings.get("models", "detector")
-```
-
----
-
-# 3. CORE LAYER
-
-Core layer chứa **abstraction chung cho toàn bộ hệ thống**.
-
-## core/types.py
-
-Các kiểu dữ liệu chính.
-
-```
-FaceBox
-    bbox
-    landmark
-    score
-
-FaceResult
-    bbox
-    embedding
-    liveness
-    tracker_id
+Không gọi ONNX trực tiếp ngoài module này
 ```
 
 ---
 
-## core/onnx_model.py
-
-Wrapper cho ONNXRuntime.
-
-Mục tiêu:
-
-- dễ thay đổi CPU / GPU
-- dễ port sang Raspberry Pi
-
-```
-class OnnxModel
-```
-
----
-
-# 4. CAMERA INPUT
-
-## capture/laptop_camera.py
-
-Wrapper camera OpenCV.
-
-```
-Camera.read() → frame
-```
-
-Output:
-
-```
-frame (numpy array)
-```
-
----
-
-# 5. VISION MODULE
-
-Xử lý **computer vision trước khi AI inference**.
+# 6️⃣ VISION MODULE
 
 ## face_detector.py
 
-Model:
+SCRFD inference + decode.
 
 ```
-SCRFD 500M
+frame
+  ↓
+model infer
+  ↓
+decode bbox + landmark
 ```
 
 Output:
 
 ```
-FaceBox[]
+list[FaceBox]
 ```
 
-Bao gồm:
+---
+
+## face_selector.py
+
+Chọn face tốt nhất trong frame.
+
+Tiêu chí:
 
 ```
-bbox
-landmark
-score
+quality = area_ratio × detection_score
 ```
 
 ---
 
 ## face_aligner.py
 
-Chuẩn hóa khuôn mặt:
+5-point landmark alignment.
 
 ```
-landmark → affine transform → aligned face
-```
-
-Output size thường:
-
-```
-112 x 112
+landmarks
+   ↓
+affine transform
+   ↓
+112x112 face
 ```
 
 ---
 
-## tracker.py
-
-Dùng khi cần:
-
-- theo dõi nhiều khuôn mặt
-- tránh checkin lặp
-
----
-
-# 6. AI MODULE
+# 7️⃣ AI MODULE
 
 ## liveness.py
 
-Model:
+Kiểm tra face thật hay ảnh/video.
 
 ```
-MiniFASNet
-```
-
-Phân biệt:
-
-```
-real face
-spoof (ảnh / video)
-```
-
-Output:
-
-```
+aligned face
+  ↓
+model infer
+  ↓
 True / False
 ```
 
@@ -283,61 +259,50 @@ True / False
 
 ## embedder.py
 
-Model:
+Sinh vector nhận diện.
 
 ```
+112x112 face
+   ↓
 MobileFaceNet
+   ↓
+512-d embedding
 ```
 
-Input:
+Rule:
 
 ```
-112x112 aligned face
-```
-
-Output:
-
-```
-512-d embedding vector
-```
-
-Chuẩn hóa:
-
-```
-vector / ||vector||
+vector phải được normalize
 ```
 
 ---
 
-# 7. FACE PIPELINE
+# 8️⃣ PIPELINE LAYER
 
-File:
+Module quan trọng nhất.
 
-```
-pipeline/face_pipeline.py
-```
+## face_pipeline.py
 
-Pipeline xử lý chính.
+```python
+class FacePipeline:
 
-```
-frame
-  ↓
-detect faces
-  ↓
-align face
-  ↓
-liveness check
-  ↓
-embedding
-```
+    def process(self, frame):
 
-Output:
+        faces = detector.detect(frame)
 
-```
-FaceResult[]
+        best_face = selector.select(faces)
+
+        aligned = aligner.align(frame, best_face.landmark)
+
+        real = liveness.is_real(aligned)
+
+        if real:
+            embedding = embedder.embed(aligned)
+
+        return FaceResult(...)
 ```
 
-Pipeline này **dùng chung cho**
+Pipeline này dùng cho:
 
 ```
 Enrollment
@@ -346,69 +311,92 @@ Checkin
 
 ---
 
-# 8. RECOGNITION LAYER
+# 9️⃣ RECOGNITION LAYER (VECTOR DB)
+
+FAISS dùng để lưu embedding.
+
+## vector_index.py
+
+Wrapper cho FAISS.
+
+```
+add(vector, id)
+search(vector)
+```
+
+Vector luôn phải normalize.
+
+---
 
 ## embedding_db.py
 
-Database embedding đơn giản.
-
-Lưu:
+High level API cho services.
 
 ```
-employee_id → embedding
-```
-
-Search:
-
-```
-cosine similarity
+add(employee_id, vector)
+search(vector)
 ```
 
 ---
 
-## vector_index.py (FAISS)
+# 🔟 METADATA STORAGE (SQLite)
 
-Dùng khi database lớn.
+SQLite lưu thông tin nhân viên và log checkin.
 
-Ưu điểm:
-
-```
-search O(log n)
-thay vì O(n)
-```
-
-Index:
+Tables:
 
 ```
-FAISS IndexFlatIP
+employees
+checkin_logs
 ```
 
 ---
 
-# 9. BUSINESS SERVICES
+## employee_repo.py
+
+```
+add employee
+get employee
+exists
+```
+
+---
+
+## checkin_repo.py
+
+```
+log checkin
+get history
+```
+
+---
+
+# 11️⃣ SERVICE LAYER
+
+Service chứa **business logic**.
+
+---
 
 ## enrollment_service.py
-
-Đăng ký khuôn mặt.
 
 Flow:
 
 ```
-frame
- ↓
+capture frames
+   ↓
 pipeline
- ↓
-embedding
- ↓
-save DB
+   ↓
+average embedding
+   ↓
+FAISS add
+   ↓
+SQLite add employee
 ```
 
 ---
 
 ## checkin_service.py
 
-Checkin nhân viên.
-
 Flow:
 
 ```
@@ -416,135 +404,126 @@ frame
  ↓
 pipeline
  ↓
-embedding
+vector search
  ↓
-search DB
+employee lookup
  ↓
-check similarity threshold
- ↓
-check anti-spam
- ↓
-call API
+log checkin
 ```
 
 ---
 
-## anti_spam.py
+# 12️⃣ CAMERA MODULE
 
-Tránh checkin liên tục.
+## laptop_camera.py
 
-Ví dụ:
+Wrapper cho OpenCV camera.
 
-```
-same user
-within 60 seconds
-→ ignore
-```
+```python
+class LaptopCamera:
 
----
-
-# 10. INTEGRATION
-
-## is_api_client.py
-
-Gửi dữ liệu sang hệ thống bên ngoài.
-
-Ví dụ:
-
-```
-POST /checkin
-{
-   employee_id
-   timestamp
-}
+    def read(self):
+        return frame
 ```
 
 ---
 
-# 11. MAIN APPLICATION
+# 13️⃣ ENTRY POINT
 
-File:
+## main.py
 
-```
-main.py
-```
+```python
+def main():
 
-Flow runtime:
+    camera = LaptopCamera()
 
-```
-init config
-init models
-init pipeline
-init services
-start camera loop
-```
+    pipeline = FacePipeline(...)
 
-Example:
+    checkin = CheckinService(...)
 
-```
-while True:
+    while True:
 
-    frame = camera.read()
+        frame = camera.read()
 
-    results = pipeline.process(frame)
-
-    checkin_service.process(frame)
+        checkin.process(frame)
 ```
 
 ---
 
-# 12. MODELS
+# 14️⃣ DEVELOPMENT ORDER (QUAN TRỌNG)
+
+Dev phải implement theo thứ tự:
 
 ```
-scrfd_500m.onnx      → face detection
-minifasnet.onnx      → liveness detection
-mobilefacenet.onnx   → face embedding
+1. OnnxModel
+2. FaceDetector
+3. FaceAligner
+4. Embedder
+5. FacePipeline
+6. VectorDB (FAISS)
+7. SQLite storage
+8. EnrollmentService
+9. CheckinService
+10. Camera integration
+```
+
+Không làm đúng thứ tự sẽ khó debug.
+
+---
+
+# 15️⃣ DEVELOPMENT RULES
+
+### Rule 1
+
+Không gọi ONNX ngoài `core/onnx_model.py`.
+
+---
+
+### Rule 2
+
+Pipeline chỉ xử lý AI.
+
+Không chứa business logic.
+
+---
+
+### Rule 3
+
+Tất cả threshold nằm trong `config.yaml`.
+
+---
+
+### Rule 4
+
+Test từng module bằng **ảnh tĩnh trước realtime**.
+
+---
+
+### Rule 5
+
+Không thêm dependency nặng.
+
+Target device:
+
+```
+Raspberry Pi
+CPU only
 ```
 
 ---
 
-# 13. DATA STORAGE
+# 🎯 KẾT QUẢ
+
+Sau khi reorganize skeleton:
+
+Dev mới đọc tài liệu sẽ hiểu ngay:
 
 ```
-data/
-
-embeddings.pkl
-faiss.index
-id_map.pkl
-logs/
+Camera
+ → Detector
+ → Align
+ → Embed
+ → FAISS
+ → SQLite
+ → Checkin
 ```
-
----
-
-# 14. PERFORMANCE NOTES
-
-Khuyến nghị:
-
-```
-camera thread
-AI pipeline thread
-UI thread
-```
-
-để tránh lag UI.
-
----
-
-# 15. DEVELOPMENT ORDER (IMPORTANT)
-
-Dev mới nên implement theo thứ tự sau:
-
-1️⃣ camera
-2️⃣ face detector
-3️⃣ face aligner
-4️⃣ embedder
-5️⃣ embedding db
-6️⃣ face pipeline
-7️⃣ enrollment service
-8️⃣ checkin service
-9️⃣ FAISS optimization
-10️⃣ API integration
-
----
-
-END

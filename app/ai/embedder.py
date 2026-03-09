@@ -1,94 +1,62 @@
+import cv2
+import numpy as np
+from app.core.onnx_model import OnnxModel
 from app.core.logger import get_logger
+from app.configs.setting import settings
+
 logger = get_logger("FaceEmbedder")
 
-
-import numpy as np
-import os
-from pathlib import Path
-
-# debug flag: set IC_DEBUG=1 to save embedding arrays
-EMBED_DEBUG = os.getenv("IC_DEBUG", "0") == "1"
-EMBED_DEBUG_DIR = Path(__file__).parents[2] / "data" / "debug"
-if EMBED_DEBUG:
-	try:
-		EMBED_DEBUG_DIR.mkdir(parents=True, exist_ok=True)
-	except Exception:
-		pass
-
 class FaceEmbedder:
-	def __init__(self, model=None, dim: int = 512):
-		self.model = model
-		self.dim = dim
+    """
+    Face Feature Extraction using MobileFaceNet/ArcFace.
+    Produces a 512D vector for face recognition.
+    """
+    def __init__(self, model_path: str = None):
+        if model_path is None:
+            model_path = settings.get("models", "embedder")
+            
+        self.model = OnnxModel(model_path)
+        self.input_size = (112, 112) # Based on MobileFaceNet spec
 
-	def _preprocess(self, face):
-		import numpy as _np
-		try:
-			import cv2 as _cv2
-		except Exception:
-			_cv2 = None
+    def preprocess(self, aligned_face: np.ndarray) -> np.ndarray:
+        """
+        Normalize face image for embedding model.
+        :param aligned_face: Aligned face image (112x112, BGR)
+        """
+        # ArcFace/MobileFaceNet normalization: (x - 127.5) / 128.0
+        # Blob already handles this with mean=(127.5, 127.5, 127.5) and scalefactor=1/128
+        blob = cv2.dnn.blobFromImage(
+            aligned_face, 1.0/128.0, 
+            self.input_size, 
+            (127.5, 127.5, 127.5), 
+            swapRB=True
+        )
+        return blob
 
-		arr = _np.asarray(face, dtype=_np.float32)
-		# ensure 112x112
-		if arr.ndim == 3 and arr.shape[0:2] != (112, 112):
-			if _cv2 is not None:
-				arr = _cv2.resize(arr, (112, 112))
-			else:
-				arr = arr[:112, :112]
+    def embed(self, aligned_face: np.ndarray) -> np.ndarray:
+        """
+        Extract normalized embedding from an aligned face.
+        :param aligned_face: Aligned 112x112 face image
+        :return: 512D normalized numpy array
+        """
+        blob = self.preprocess(aligned_face)
+        outputs = self.model.forward(blob)
+        
+        # Shape is (1, 512)
+        embedding = outputs[0][0]
+        
+        # L2 Normalize the embedding (Crucial for FAISS cosine similarity)
+        norm = np.linalg.norm(embedding)
+        if norm < 1e-6:
+            logger.warning("Low norm embedding detected.")
+            return embedding
+            
+        embedding = embedding / norm
+        
+        return embedding
 
-		# convert HWC -> CHW and add batch
-		if arr.ndim == 3:
-			arr = arr[:, :, ::-1]  # BGR->RGB
-			arr = arr.transpose(2, 0, 1)
-		arr = arr.astype(_np.float32) / 255.0
-		arr = arr[np.newaxis, :]
-		return arr
-
-	def embed(self, face) -> np.ndarray:
-		"""
-		Placeholder embedder: when an ONNX model is provided it should run
-		inference; otherwise return a deterministic pseudo-embedding.
-		"""
-		if face is None:
-			vec = np.zeros(self.dim, dtype=np.float32)
-			return vec
-
-		# If a real model is provided, try to call it
-		if self.model is not None:
-			try:
-				import time
-				t0 = time.time()
-				inp = self._preprocess(face)
-				out = self.model.infer(inp)
-				t1 = time.time()
-				logger.debug(f"embedder infer took {(t1-t0)*1000:.1f}ms")
-				vec = np.asarray(out[0]).reshape(-1)
-				vec = vec.astype(np.float32)
-				norm = np.linalg.norm(vec) or 1.0
-				if EMBED_DEBUG:
-					try:
-						import time as _t
-						logger.debug(f"Debug: raw embedding norm={norm} shape={vec.shape}")
-						_np = np
-						_np.save(str(EMBED_DEBUG_DIR / f"embed_raw_{int(_t.time()*1000)}.npy"), vec)
-					except Exception:
-						pass
-				return vec / norm
-			except Exception as e:
-				logger.exception("embedder infer failed: %s", e)
-				pass
-
-		# deterministic pseudo vector from pixel statistics
-		arr = np.asarray(face, dtype=np.float32)
-		vec = np.concatenate([
-			[arr.mean(), arr.std(), arr.max() - arr.min()],
-			np.zeros(self.dim - 3, dtype=np.float32),
-		])
-		norm = np.linalg.norm(vec) or 1.0
-		if EMBED_DEBUG:
-			try:
-				import time as _t
-				logger.debug(f"Debug: pseudo embedding norm={norm} shape={vec.shape}")
-				np.save(str(EMBED_DEBUG_DIR / f"embed_pseudo_{int(_t.time()*1000)}.npy"), vec)
-			except Exception:
-				pass
-		return vec / norm
+    def embed_multiple(self, aligned_faces: list) -> list:
+        """
+        Batch extraction (if needed, but usually one by one on Raspberry).
+        """
+        return [self.embed(face) for face in aligned_faces]

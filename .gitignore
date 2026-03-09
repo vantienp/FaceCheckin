@@ -443,3 +443,4 @@ pyrightconfig.json
 data/faiss_meta.pkl
 data/faiss.index
 data/metadata.json
+skills/
