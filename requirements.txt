@@ -1,5 +1,7 @@
 onnxruntime
+onnx
 opencv-python
 numpy
 pyyaml
 faiss-cpu
+scikit-image
