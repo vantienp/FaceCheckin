@@ -38,21 +38,29 @@
 - [x] Quản lý ID Mapping (mapping giữa FAISS index và Employee ID).
 - [x] Triển khai `Matcher` để so khớp và trả về kết quả nhận diện.
 
-### 7. Pipeline Integration
+### 7. Metadata Storage (SQLite)
 
-- [ ] Hoàn thiện `FacePipeline` trong `app/pipeline/face_pipeline.py`.
-- [ ] Tích hợp các bước: Detect -> Align -> Liveness -> Embedding.
+- [x] Thiết kế Schema cơ sở dữ liệu (Bảng `employees`, `checkin_logs`).
+- [x] Triển khai `SQLiteDB` trong `app/storage/sqlite_db.py` để quản lý kết nối.
+- [x] Xây dựng `EmployeeRepository` để quản lý thông tin nhân viên (CRUD).
+- [x] Xây dựng `CheckinRepository` để lưu trữ lịch sử điểm danh.
+- [x] **Xác minh**: Script khởi tạo database và thực hiện các thao tác lưu/truy vấn mẫu.
 
-### 8. Business Services
+### 8. Pipeline Integration
 
-- [ ] Triển khai `EnrollmentService`: logic đăng ký (lấy nhiều frame, chọn frame tốt nhất).
-- [ ] Triển khai `CheckinService`: logic điểm danh (real-time).
-- [ ] Triển khai `AntiSpamService`: tránh điểm danh lặp lại trong thời gian ngắn.
+- [x] Hoàn thiện `FacePipeline` trong `app/pipeline/face_pipeline.py`.
+- [x] Tích hợp các bước: Detect -> Align -> Liveness -> Embedding.
 
-### 9. Web UI & API (Backend-Focused)
+### 9. Business Services
 
-- [ ] Xây dựng FastAPI server làm backend.
-- [ ] Phát triển Web UI đơn giản để hiển thị stream camera và kết quả nhận diện.
+- [x] Triển khai `EnrollmentService`: logic đăng ký (kết hợp Pipeline, FAISS và SQLite).
+- [x] Triển khai `CheckinService`: logic điểm danh (kết hợp Pipeline, Matcher và ghi log SQLite).
+- [x] Triển khai `AntiSpamService`: tránh điểm danh lặp lại trong thời gian ngắn dựa trên lịch sử SQLite.
+
+### 10. Web UI & API (Backend-Focused)
+
+- [x] Xây dựng FastAPI server làm backend.
+- [x] Phát triển Web UI đơn giản để hiển thị stream camera và kết quả nhận diện.
 
 ## Phase 2: Optimization & Raspberry Pi 5 Deployment
 

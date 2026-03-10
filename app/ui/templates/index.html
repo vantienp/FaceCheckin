@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Internal Face Checkin</title>
+    <style>
+        body { font-family: sans-serif; background: #f0f2f5; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 20px; }
+        h1 { color: #1c1e21; margin-bottom: 20px; }
+        .container { width: 100%; max-width: 1100px; display: flex; gap: 20px; }
+        .video-box { background: #000; border-radius: 8px; overflow: hidden; flex: 2; box-shadow: 0 4px 10px rgba(0,0,0,0.1); border: 4px solid #fff; }
+        .sidebar { flex: 1; display: flex; flex-direction: column; gap: 20px; }
+        .panel { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        h2 { margin-top: 0; color: #1c1e21; font-size: 1.2em; border-bottom: 2px solid #f0f2f5; padding-bottom: 10px; }
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background: #1877f2; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 1em; }
+        button:hover { background: #166fe5; }
+        .status-success { color: #28a745; font-weight: bold; font-size: 1.2em; }
+        .status-fail { color: #dc3545; font-weight: bold; }
+        .status-waiting { color: #65676b; }
+        #status-display { padding: 10px; background: #f8f9fa; border-radius: 6px; min-height: 60px; display: flex; align-items: center; justify-content: center; text-align: center; }
+        #enroll-msg { margin-top: 10px; font-weight: bold; text-align: center; }
+    </style>
+</head>
+<body>
+    <h1>Internal Face Checkin System</h1>
+    <div class="container">
+        <div class="video-box">
+            <img src="/video_feed" width="100%" style="display: block;">
+        </div>
+        <div class="sidebar">
+            <div class="panel">
+                <h2>Live Result</h2>
+                <div id="status-display">
+                    <span class="status-waiting">Initializing camera...</span>
+                </div>
+            </div>
+            <div class="panel">
+                <h2>Employee Enrollment</h2>
+                <form id="enrollForm">
+                    <input type="text" name="employee_id" placeholder="Employee ID (e.g. EMP001)" required>
+                    <input type="text" name="name" placeholder="Full Name" required>
+                    <input type="text" name="department" placeholder="Department">
+                    <button type="submit">Enroll Face</button>
+                </form>
+                <div id="enroll-msg"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Update status every 500ms
+        setInterval(async () => {
+            try {
+                const res = await fetch('/status');
+                const data = await res.json();
+                const display = document.getElementById('status-display');
+                if (data.status === 'SUCCESS') {
+                    display.innerHTML = `<div><span class="status-success">Check-in: ${data.name}</span><br><small>Confidence: ${(data.score * 100).toFixed(1)}%</small></div>`;
+                } else if (data.status === 'SPAM') {
+                    display.innerHTML = `<span class="status-fail">SPAM detected: ${data.employee_id}</span>`;
+                } else if (data.status === 'UNRECOGNIZED') {
+                    display.innerHTML = `<span class="status-waiting">Scanning face...</span>`;
+                } else if (data.status === 'FAILED') {
+                    display.innerHTML = `<span class="status-fail">Spoof detected or error</span>`;
+                } else {
+                    display.innerHTML = `<span class="status-waiting">Waiting for face...</span>`;
+                }
+            } catch (e) {}
+        }, 500);
+
+        // Handle Enrollment
+        document.getElementById('enrollForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const msg = document.getElementById('enroll-msg');
+            const btn = e.target.querySelector('button');
+            
+            msg.innerText = "Capturing frames, please look at the camera...";
+            msg.style.color = "#1877f2";
+            btn.disabled = true;
+
+            try {
+                const res = await fetch('/enroll', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.status === 'SUCCESS') {
+                    msg.innerText = "Enrollment Successful!";
+                    msg.style.color = "#28a745";
+                    e.target.reset();
+                } else {
+                    msg.innerText = "Enrollment Failed. Try again.";
+                    msg.style.color = "#dc3545";
+                }
+            } catch (err) {
+                msg.innerText = "Server Error.";
+                msg.style.color = "#dc3545";
+            } finally {
+                btn.disabled = false;
+            }
+        };
+    </script>
+</body>
+</html>

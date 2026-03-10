@@ -13,6 +13,10 @@ class Settings:
 		"recognition": {"similarity_threshold": 0.85},
 		"checkin": {"anti_spam_seconds": 60},
 		"camera": {"width": 1280, "height": 720},
+		"storage": {
+			"sqlite_path": "data/app.db",
+			"faiss_index": "data/faiss.index",
+		},
 	}
 
 	def __init__(self, path: str = None):
@@ -26,6 +30,10 @@ class Settings:
 		except Exception:
 			# keep defaults on any error
 			pass
+
+	@property
+	def SQLITE_PATH(self):
+		return self.get("storage", "sqlite_path")
 
 	def _deep_update(self, d: dict, u: dict):
 		for k, v in u.items():

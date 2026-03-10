@@ -1,35 +1,11 @@
-okay, sau khi chạy thì tôi đã thấy kết quả PASSED và các điểm cosine khá cao. Log cho lần run vừa rồi như sau:
+okay, tiếp tục triển khai phần 10 như đã phân tích trong @todo.md:
 
-```
-(.icienv) PS E:\WorkInComany\Mebisoft\src\Internal_Checkin> python -m test_ai
-Initializing AI components...
-2026-03-09 17:50:08 [INFO] CameraService: Camera opened. Requested: 1280x720, Actual: 1280.0x720.0
-2026-03-09 17:50:08 [INFO] CameraService: Camera service started.
-Camera started. Verification in progress...
-Captured face 1: Liveness=True, Embedding norm=1.0000
-Captured face 2: Liveness=True, Embedding norm=1.0000
-Captured face 3: Liveness=True, Embedding norm=1.0000
-Captured face 4: Liveness=True, Embedding norm=1.0000
-Captured face 5: Liveness=True, Embedding norm=1.0000
+### 10. Web UI & API (Backend-Focused)
 
---- Cosine Similarity Comparison (Frame 1 vs Others) ---
-Frame 1 vs Frame 2: Similarity = 0.9881
-Frame 1 vs Frame 3: Similarity = 0.9879
-Frame 1 vs Frame 4: Similarity = 0.9868
-Frame 1 vs Frame 5: Similarity = 0.9834
+- [ ] Xây dựng FastAPI server làm backend.
+- [ ] Phát triển Web UI đơn giản để hiển thị stream camera và kết quả nhận diện.
 
-AI components verification PASSED (Stable embeddings).
-2026-03-09 17:50:12 [INFO] CameraService: Camera service stopped.
-2026-03-09 17:50:12 [INFO] CameraService: Camera service stopped.
-```
-
-Tiếp tục triển khai theo từng phần như đã phân tích trong @todo.md, tiếp tục với phần:
-
-### 6. Recognition & Storage
-
-- [ ] Xây dựng `FaissDB` trong `app/recognition/faiss_db.py`.
-- [ ] Quản lý ID Mapping (mapping giữa FAISS index và Employee ID).
-- [ ] Triển khai `Matcher` để so khớp và trả về kết quả nhận diện.
+(note) phần Web UI lúc đăng ký tôi nghĩ cần có thêm phần nhập input các thông tin cần thiết như tên, phòng ban,... follow theo trong schema đã làm.
 
 ---
 
