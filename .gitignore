@@ -440,23 +440,30 @@ pyrightconfig.json
 # End of https://www.toptal.com/developers/gitignore/api/pydev,python,visualstudiocode,jupyternotebooks,pycharm,pycharm+iml,pycharm+all
 
 # Custom
-data/faiss_meta.pkl
-data/faiss.index
-data/metadata.json
-data/debug/
-data/logs/
-data/app.db
-data/faiss.index
-data/id_map.pkl
-data/test_app.db
-data/test_business.db
-data/test_faiss.index
-data/test_id_map.pkl
+data/*.db
+data/*.index
+data/*.pkl
+data/test_*.db
+data/test_*.index
+data/test_*.pkl
+data/debug/*
+!data/debug/.gitkeep
+
+# Logs
+data/logs/*.log
+*.log
+
 docs/plans/
+
 models/image/
+
 GEMINI.md
 Agent.md
+
 tasks/
+
 src/
+
 scripts/
+
 skills/
