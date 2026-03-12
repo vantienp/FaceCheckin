@@ -22,6 +22,7 @@ from app.services.enrollment_service import EnrollmentService
 from app.services.checkin_service import CheckinService
 from app.services.anti_spam import AntiSpamService
 from app.core.logger import get_logger
+from app.utils.image_ops import draw_corner_rect
 
 logger = get_logger("WebAPI")
 app = FastAPI(title="Internal Face Checkin System")
@@ -56,23 +57,27 @@ def shutdown_event():
 
 def gen_frames():
     global last_result
+    last_process_time = 0
+    process_interval = 1.0  # seconds between checkin checks
+
     while True:
         frame = camera.read()
         if frame is None:
             time.sleep(0.01)
             continue
             
-        # Process for checkin automatically
-        result = checkin_service.process_frame(frame)
-        if result:
-            last_result = result
-            # Draw on frame
-            if "bbox" in result:
-                x1, y1, x2, y2 = map(int, result["bbox"])
-                color = (0, 255, 0) if result["status"] == "SUCCESS" else (0, 0, 255)
-                cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-                label = f"{result.get('name', 'Unknown')} ({result.get('score', 0):.2f})"
-                cv2.putText(frame, label, (x1, y1-10), cv2.FONT_HERSHEY_SIMPLEX, 0.6, color, 2)
+        # 1. Fast path: Face detection for UI corner frame (Smooth FPS)
+        faces = pipeline.detector.detect(frame)
+        for face in faces:
+            draw_corner_rect(frame, face.bbox)
+
+        # 2. Slow path: Full AI processing for checkin (Cooldown)
+        current_time = time.time()
+        if faces and (current_time - last_process_time > process_interval):
+            result = checkin_service.process_frame(frame)
+            if result:
+                last_result = result
+                last_process_time = current_time
 
         ret, buffer = cv2.imencode('.jpg', frame)
         frame_bytes = buffer.tobytes()
@@ -90,6 +95,10 @@ async def video_feed():
 @app.get("/status")
 async def get_status():
     return last_result
+
+@app.get("/history")
+async def get_history(limit: int = 5):
+    return checkin_repo.get_history(limit=limit)
 
 @app.post("/enroll")
 async def enroll(employee_id: str = Form(...), name: str = Form(...), department: str = Form(None)):

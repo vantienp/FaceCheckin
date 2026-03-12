@@ -13,13 +13,24 @@ class CheckinRepository:
         )
         self.db.commit()
 
-    def get_history(self, employee_id: str = None, limit: int = 50) -> List[Dict]:
+    def get_history(self, employee_id: str = None, limit: int = 5, status: str = 'SUCCESS') -> List[Dict]:
         cursor = self.db.get_cursor()
+        query = """
+            SELECT c.employee_id, c.timestamp, c.score, c.status, e.name, e.department
+            FROM checkin_logs c
+            LEFT JOIN employees e ON c.employee_id = e.employee_id
+            WHERE 1=1
+        """
+        params = []
         if employee_id:
-            cursor.execute(
-                "SELECT * FROM checkin_logs WHERE employee_id = ? ORDER BY timestamp DESC LIMIT ?",
-                (employee_id, limit)
-            )
-        else:
-            cursor.execute("SELECT * FROM checkin_logs ORDER BY timestamp DESC LIMIT ?", (limit,))
+            query += " AND c.employee_id = ?"
+            params.append(employee_id)
+        if status:
+            query += " AND c.status = ?"
+            params.append(status)
+        
+        query += " ORDER BY c.timestamp DESC LIMIT ?"
+        params.append(limit)
+        
+        cursor.execute(query, tuple(params))
         return [dict(row) for row in cursor.fetchall()]

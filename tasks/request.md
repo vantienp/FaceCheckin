@@ -1,11 +1,14 @@
-okay, tiếp tục triển khai phần 10 như đã phân tích trong @todo.md:
+okay, mọi thứ đã chạy được nhưng có một số vấn đề sau:
 
-### 10. Web UI & API (Backend-Focused)
+1. Phần camera preview đang quá to, phần Employee Enrollment bị đẩy xuống dưới khiến UI của PoC trông rất khó chịu.
 
-- [ ] Xây dựng FastAPI server làm backend.
-- [ ] Phát triển Web UI đơn giản để hiển thị stream camera và kết quả nhận diện.
+--> Cần phân tích và thiết kế lại sao cho: Phần camera preview nhỏ lại so với hiện tại một chút, đưa phần Employee Enrollment sang bên trái (camera prewview ở giữa, các phần còn lại bên phải).
 
-(note) phần Web UI lúc đăng ký tôi nghĩ cần có thêm phần nhập input các thông tin cần thiết như tên, phòng ban,... follow theo trong schema đã làm.
+2. Phần hiển thị check-in thành công màu xanh đang hiển thị trong camera preview thay vì ở trong Live Result.
+
+--> Đưa lại phần hiển thị kết quả check-in thành công vào trong Live Result.
+
+3. Giúp tôi xoá sạch dữ liệu trong database để thực hiện kiểm thử từ đầu.
 
 ---
 

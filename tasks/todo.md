@@ -61,6 +61,12 @@
 
 - [x] Xây dựng FastAPI server làm backend.
 - [x] Phát triển Web UI đơn giản để hiển thị stream camera và kết quả nhận diện.
+- [x] Tối ưu hóa hiệu năng hiển thị (FPS) bằng cách tách biệt Detection và Full AI Processing.
+- [x] Nâng cấp giao diện người dùng (Success Banner, Recent History Panel).
+- [x] Triển khai Corner-only Frame cho việc nhận diện khuôn mặt mượt mà.
+- [x] Cải tiến bố cục UI 3 cột: Enrollment (Trái) - Camera (Giữa) - Results (Phải).
+- [x] Tích hợp thông báo thành công trực tiếp vào bảng Live Result (thay vì overlay video).
+- [x] Thực hiện dọn dẹp toàn bộ dữ liệu database và vector index để kiểm thử lại từ đầu.
 
 ## Phase 2: Optimization & Raspberry Pi 5 Deployment
 

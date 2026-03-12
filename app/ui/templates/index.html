@@ -3,36 +3,47 @@
 <head>
     <title>Internal Face Checkin</title>
     <style>
-        body { font-family: sans-serif; background: #f0f2f5; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 20px; }
-        h1 { color: #1c1e21; margin-bottom: 20px; }
-        .container { width: 100%; max-width: 1100px; display: flex; gap: 20px; }
-        .video-box { background: #000; border-radius: 8px; overflow: hidden; flex: 2; box-shadow: 0 4px 10px rgba(0,0,0,0.1); border: 4px solid #fff; }
-        .sidebar { flex: 1; display: flex; flex-direction: column; gap: 20px; }
-        .panel { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
-        h2 { margin-top: 0; color: #1c1e21; font-size: 1.2em; border-bottom: 2px solid #f0f2f5; padding-bottom: 10px; }
-        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; }
-        button { width: 100%; padding: 12px; background: #1877f2; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 1em; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f0f2f5; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 20px; }
+        h1 { color: #1c1e21; margin-bottom: 20px; font-weight: 700; }
+        .container { width: 100%; max-width: 1400px; display: flex; gap: 20px; align-items: flex-start; }
+        
+        .column { display: flex; flex-direction: column; gap: 20px; }
+        .side-col { flex: 1; min-width: 300px; }
+        .main-col { flex: 1.5; }
+
+        .video-box { background: #000; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,0.2); border: 4px solid #fff; position: relative; }
+        .panel { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        h2 { margin-top: 0; color: #1c1e21; font-size: 1.1em; border-bottom: 2px solid #f0f2f5; padding-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; transition: border-color 0.2s; }
+        input:focus { border-color: #1877f2; outline: none; }
+        button { width: 100%; padding: 14px; background: #1877f2; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 1em; transition: background 0.2s; }
         button:hover { background: #166fe5; }
-        .status-success { color: #28a745; font-weight: bold; font-size: 1.2em; }
+        
+        .status-success { color: #28a745; font-weight: bold; font-size: 1.4em; }
         .status-fail { color: #dc3545; font-weight: bold; }
         .status-waiting { color: #65676b; }
-        #status-display { padding: 10px; background: #f8f9fa; border-radius: 6px; min-height: 60px; display: flex; align-items: center; justify-content: center; text-align: center; }
+        
+        #status-display { padding: 15px; background: #f8f9fa; border-radius: 10px; min-height: 100px; display: flex; align-items: center; justify-content: center; text-align: center; border: 1px solid #eee; transition: all 0.3s; }
+        .success-bg { background: #e8f5e9 !important; border-color: #28a745 !important; }
+        
         #enroll-msg { margin-top: 10px; font-weight: bold; text-align: center; }
+        
+        /* History Styles */
+        .history-list { max-height: 350px; overflow-y: auto; }
+        .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f2f5; }
+        .history-item:last-child { border-bottom: none; }
+        .history-info { display: flex; flex-direction: column; }
+        .history-name { font-weight: 600; color: #1c1e21; }
+        .history-time { font-size: 0.85em; color: #65676b; }
+        .history-score { font-size: 0.8em; background: #e7f3ff; color: #1877f2; padding: 2px 6px; border-radius: 4px; }
     </style>
 </head>
 <body>
     <h1>Internal Face Checkin System</h1>
     <div class="container">
-        <div class="video-box">
-            <img src="/video_feed" width="100%" style="display: block;">
-        </div>
-        <div class="sidebar">
-            <div class="panel">
-                <h2>Live Result</h2>
-                <div id="status-display">
-                    <span class="status-waiting">Initializing camera...</span>
-                </div>
-            </div>
+        <!-- Left: Enrollment -->
+        <div class="column side-col">
             <div class="panel">
                 <h2>Employee Enrollment</h2>
                 <form id="enrollForm">
@@ -44,28 +55,95 @@
                 <div id="enroll-msg"></div>
             </div>
         </div>
+
+        <!-- Middle: Camera Preview -->
+        <div class="column main-col">
+            <div class="video-box">
+                <img src="/video_feed" width="100%" style="display: block;">
+            </div>
+        </div>
+
+        <!-- Right: Results & History -->
+        <div class="column side-col">
+            <div class="panel">
+                <h2>Live Result</h2>
+                <div id="status-display">
+                    <span class="status-waiting">Initializing camera...</span>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h2>Recent Check-ins</h2>
+                <div id="recent-history" class="history-list">
+                    <div class="status-waiting" style="text-align: center; padding: 20px;">Loading history...</div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
+        let lastSuccessfulId = null;
+
         // Update status every 500ms
         setInterval(async () => {
             try {
                 const res = await fetch('/status');
                 const data = await res.json();
                 const display = document.getElementById('status-display');
+
                 if (data.status === 'SUCCESS') {
-                    display.innerHTML = `<div><span class="status-success">Check-in: ${data.name}</span><br><small>Confidence: ${(data.score * 100).toFixed(1)}%</small></div>`;
-                } else if (data.status === 'SPAM') {
-                    display.innerHTML = `<span class="status-fail">SPAM detected: ${data.employee_id}</span>`;
-                } else if (data.status === 'UNRECOGNIZED') {
-                    display.innerHTML = `<span class="status-waiting">Scanning face...</span>`;
-                } else if (data.status === 'FAILED') {
-                    display.innerHTML = `<span class="status-fail">Spoof detected or error</span>`;
+                    display.classList.add('success-bg');
+                    display.innerHTML = `<div>
+                        <div style="font-size: 0.9em; color: #28a745; margin-bottom: 5px; font-weight: bold;">CHECK-IN SUCCESSFUL</div>
+                        <span class="status-success">${data.name}</span><br>
+                        <small>Confidence: ${(data.score * 100).toFixed(1)}%</small>
+                    </div>`;
+                    
+                    if (lastSuccessfulId !== data.employee_id) {
+                        lastSuccessfulId = data.employee_id;
+                        updateHistory(); // Refresh history immediately
+                    }
                 } else {
-                    display.innerHTML = `<span class="status-waiting">Waiting for face...</span>`;
+                    display.classList.remove('success-bg');
+                    if (data.status === 'SPAM') {
+                        display.innerHTML = `<span class="status-fail">SPAM detected: ${data.employee_id}</span>`;
+                    } else if (data.status === 'UNRECOGNIZED') {
+                        display.innerHTML = `<span class="status-waiting">Scanning face...</span>`;
+                    } else if (data.status === 'FAILED') {
+                        display.innerHTML = `<span class="status-fail">Spoof detected or error</span>`;
+                    } else {
+                        display.innerHTML = `<span class="status-waiting">Waiting for face...</span>`;
+                        lastSuccessfulId = null;
+                    }
                 }
             } catch (e) {}
         }, 500);
+
+        // Update History every 2 seconds
+        async function updateHistory() {
+            try {
+                const res = await fetch('/history');
+                const data = await res.json();
+                const historyDiv = document.getElementById('recent-history');
+                
+                if (data.length > 0) {
+                    historyDiv.innerHTML = data.map(item => `
+                        <div class="history-item">
+                            <div class="history-info">
+                                <span class="history-name">${item.name}</span>
+                                <span class="history-time">${item.timestamp.split(' ')[1]}</span>
+                            </div>
+                            <span class="history-score">${(item.score * 100).toFixed(0)}%</span>
+                        </div>
+                    `).join('');
+                } else {
+                    historyDiv.innerHTML = '<div class="status-waiting" style="text-align: center; padding: 20px;">No recent check-ins</div>';
+                }
+            } catch (e) {}
+        }
+
+        setInterval(updateHistory, 2000);
+        updateHistory(); // Initial call
 
         // Handle Enrollment
         document.getElementById('enrollForm').onsubmit = async (e) => {
