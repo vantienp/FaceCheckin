@@ -13,7 +13,7 @@ class Matcher:
     """
     def __init__(self, db: Optional[FaissDB] = None):
         self.db = db if db is not None else FaissDB()
-        self.threshold = settings.get("recognition", "similarity_threshold", default=0.55)
+        self.threshold = settings.get("recognition", "similarity_threshold", default=0.75)
         logger.info(f"Matcher initialized with threshold: {self.threshold}")
 
     def match(self, embedding: np.ndarray) -> Tuple[Optional[str], float]:
@@ -25,15 +25,19 @@ class Matcher:
         results = self.db.search(embedding, top_k=1)
         
         if not results:
+            logger.info("Search result: No faces in database.")
             return None, 0.0
             
         employee_id, score = results[0]
         
+        # Log every single search result for debugging/tuning
+        logger.info(f"Top Match Candidate: {employee_id} | Similarity Score: {score:.4f} (Threshold: {self.threshold})")
+        
         if score >= self.threshold:
-            logger.info(f"Match found: {employee_id} (Score: {score:.4f})")
+            logger.info(f"==> MATCH SUCCESS: {employee_id} (Score: {score:.4f})")
             return employee_id, score
         else:
-            logger.debug(f"No match found. Best: {employee_id} (Score: {score:.4f} < {self.threshold})")
+            logger.info(f"==> MATCH FAILED: Best match '{employee_id}' below threshold.")
             return None, score
 
     def add_employee(self, employee_id: str, embedding: np.ndarray):

@@ -1,8 +1,9 @@
 import numpy as np
-from typing import List, Optional
+from typing import List, Optional, Dict
 from app.pipeline.face_pipeline import FacePipeline
 from app.recognition.matcher import Matcher
 from app.storage.employee_repo import EmployeeRepository
+from app.vision.face_selector import select_largest_face
 from app.core.logger import get_logger
 
 logger = get_logger("EnrollmentService")
@@ -12,69 +13,63 @@ class EnrollmentService:
         self.pipeline = pipeline
         self.matcher = matcher
         self.employee_repo = employee_repo
+        
+        # Temporary storage for multi-pose enrollment (in-memory)
+        # key: employee_id, value: list of embeddings
+        self._temp_enrollments: Dict[str, List[np.ndarray]] = {}
 
-    def enroll(self, employee_id: str, name: str, frames: List[np.ndarray], department: str = None) -> bool:
+    def capture_pose(self, frame: np.ndarray) -> Optional[np.ndarray]:
         """
-        Enroll a new employee using multiple frames to ensure quality.
+        Process a single frame to extract an embedding for enrollment.
         """
-        results_list = []
-        for frame in frames:
-            # We need to manually call embedder if liveness is borderline
-            # because pipeline.process skips embedding if liveness=False
-            
-            # Step 1: Just detect and align first to get raw face
-            faces = self.pipeline.detector.detect(frame)
-            if not faces: continue
-            
-            # Take best face in frame
-            face = max(faces, key=lambda f: (f.bbox[2]-f.bbox[0])*(f.bbox[3]-f.bbox[1])*f.score)
-            aligned_face = self.pipeline.aligner.align(frame, face.landmark)
-            
-            # Step 2: Check liveness
-            is_real, liveness_score = self.pipeline.liveness.is_real(aligned_face)
-            
-            # Step 3: Extract embedding regardless of liveness (we will filter later)
-            embedding = self.pipeline.embedder.embed(aligned_face)
-            
-            # Add to list for selection
-            results_list.append({
-                "embedding": embedding,
-                "score": face.score,
-                "liveness": is_real,
-                "liveness_score": liveness_score
-            })
-            
-        # Filter for quality: Score > 0.7 and Liveness > 0.3 (instead of strict 0.5)
-        valid_samples = [r for r in results_list if r["score"] > 0.7 and r["liveness_score"] > 0.3]
+        faces = self.pipeline.detector.detect(frame)
+        best_face = select_largest_face(faces)
         
-        if not valid_samples:
-            # Fallback: if absolutely nothing matches, try just detection score
-            valid_samples = [r for r in results_list if r["score"] > 0.7]
+        if not best_face:
+            logger.warning("Capture Pose: No face detected.")
+            return None
             
-        if not valid_samples:
-            logger.error(f"Enrollment failed for {employee_id}: No faces with score > 0.7 found.")
+        # Quality check: Detection score
+        if best_face.score < 0.7:
+            logger.warning(f"Capture Pose: Low detection score ({best_face.score:.4f}).")
+            return None
+            
+        # Alignment
+        aligned_face = self.pipeline.aligner.align(frame, best_face.landmark)
+        
+        # Liveness check (optional for now, but logged)
+        is_real, liveness_score = self.pipeline.liveness.is_real(aligned_face)
+        logger.info(f"Capture Pose: Liveness score: {liveness_score:.4f} (is_real={is_real})")
+        
+        # Embedding
+        embedding = self.pipeline.embedder.embed(aligned_face)
+        
+        # Normalize
+        embedding = embedding / np.linalg.norm(embedding)
+        
+        return embedding
+
+    def enroll(self, employee_id: str, name: str, embeddings: List[np.ndarray], department: str = None) -> bool:
+        """
+        Enroll a new employee with 5 poses (embeddings).
+        """
+        if len(embeddings) < 1:
+            logger.error(f"Enrollment failed for {employee_id}: No embeddings provided.")
             return False
             
-        # Sort by quality score and take top 5
-        valid_samples.sort(key=lambda x: x["score"], reverse=True)
-        top_samples = valid_samples[:5]
-        top_embeddings = [r["embedding"] for r in top_samples]
-        
-        # Average embeddings for more robust representation
-        final_embedding = np.mean(top_embeddings, axis=0)
-        final_embedding = final_embedding / np.linalg.norm(final_embedding) # Re-normalize
-        
-        best_score = top_samples[0]["score"]
-        best_liveness = top_samples[0]["liveness_score"]
-        logger.info(f"Enrollment: Averaging {len(top_embeddings)} samples for {employee_id} (Best Score: {best_score:.4f}, Best Liveness: {best_liveness:.4f})")
-        
-        # 1. Add to SQLite
+        # 1. Add employee metadata to SQLite
         if not self.employee_repo.add_employee(employee_id, name, department):
-            logger.error(f"Enrollment failed for {employee_id}: Failed to save to database (possible duplicate ID).")
-            return False
+            # Check if employee already exists (update name if needed, or just fail)
+            existing = self.employee_repo.get_employee(employee_id)
+            if not existing:
+                logger.error(f"Enrollment failed for {employee_id}: Failed to save to database.")
+                return False
+            else:
+                logger.info(f"Employee {employee_id} already exists in SQLite. Updating embeddings.")
             
-        # 2. Add to FAISS
-        self.matcher.add_employee(employee_id, final_embedding)
-        
-        logger.info(f"Enrollment successful for {employee_id} ({name})")
+        # 2. Add all 5 embeddings to FAISS
+        for i, emb in enumerate(embeddings):
+            self.matcher.add_employee(employee_id, emb)
+            
+        logger.info(f"Enrollment successful for {employee_id} ({name}) with {len(embeddings)} poses.")
         return True

@@ -1,89 +1,52 @@
-BÁO CÁO PHÂN TÍCH: TỐI ƯU HÓA NHẬN DIỆN KHUÔN MẶT TRONG ĐIỀU KIỆN ÁNH SÁNG
-KHÔNG LÝ TƯỞNG
-
-1. Phân tích hiện trạng và Vấn đề
-   Việc nhận diện khuôn mặt phụ thuộc cực kỳ lớn vào chất lượng đầu vào của hình
-   ảnh. Các vấn đề bạn gặp phải trên laptop thường xuất phát từ:
-
-- Dải động (Dynamic Range) thấp: Sensor của camera laptop thường rất nhỏ, khả
-  năng xử lý sự chênh lệch giữa vùng quá sáng (ngược sáng) và vùng tối rất
-  kém.
-- Nhiễu hạt (Noise): Trong môi trường thiếu sáng, camera tự động tăng ISO, dẫn
-  đến nhiễu hạt kỹ thuật số, làm mất các chi tiết đặc trưng (texture) mà model
-  AI cần để trích xuất embedding.
-- Model SCRFD 500M: Đây là bản thu gọn cực nhẹ (500M flops), ưu tiên tốc độ
-  nên khả năng "chống chịu" với nhiễu và biến dạng hình ảnh do ánh sáng kém
-  hơn các bản lớn hơn.
-
-2. Nguyên nhân gốc rễ (Root Causes)
-1. Ngược sáng (Backlight): Khi nguồn sáng mạnh nằm phía sau đối tượng, khuôn  
-   mặt sẽ bị tối đen (underexposed). Detector không tìm thấy đủ độ tương phản
-   để xác định các điểm mốc (landmarks).
-1. Thiếu sáng (Low Light): Làm giảm độ sắc nét của các cạnh (edges). Thuật  
-   toán Alignment sẽ định vị sai các điểm mắt, mũi, miệng, dẫn đến trích xuất
-   vector đặc trưng bị sai lệch hoàn toàn.
-1. Mất cân bằng trắng (White Balance): Ánh sáng văn phòng (thường là đèn vàng
-   hoặc huỳnh quang) có thể làm thay đổi màu sắc da, ảnh hưởng đến bước  
-   Liveness Check (chống giả mạo) vốn nhạy cảm với màu sắc.
-
-1. Giải pháp Đề xuất
-
-A. Giải pháp Phần cứng (Ưu tiên cho Raspberry Pi)
-
-- Sử dụng Camera Module có HDR: Chọn các dòng camera hỗ trợ HDR (High Dynamic
-  Range) cho Raspberry Pi (như IMX708 trên Camera Module 3). HDR sẽ giúp cân
-  bằng vùng sáng và vùng tối trong cùng một khung hình.
-- Hệ thống đèn trợ sáng (Active Lighting):
-  - Lắp đặt vòng đèn LED (LED Ring) xung quanh camera để bù sáng trực tiếp
-    vào mặt người dùng.
-  - Sử dụng đèn hồng ngoại (IR LED) kết hợp Camera NoIR: Đây là giải pháp
-    triệt để nhất cho môi trường tối, AI sẽ nhận diện dựa trên ảnh hồng
-    ngoại (không phụ thuộc ánh sáng môi trường).
-- Kính lọc (Lens Filter): Sử dụng kính lọc CPL để giảm phản chiếu ánh sáng từ
-  trần nhà hoặc kính đeo mắt.
-
-B. Giải pháp Phần mềm (Xử lý ảnh - Pre-processing)
-Trước khi đưa ảnh vào Pipeline AI, cần bổ sung các bước sau:
-
-1.  CLAHE (Contrast Limited Adaptive Histogram Equalization): Thuật toán cân
-    bằng độ tương phản cục bộ. Khác với cân bằng histogram thông thường, CLAHE
-    giúp làm rõ chi tiết khuôn mặt trong vùng tối mà không làm "cháy" vùng
-    sáng.
-2.  Gamma Correction: Điều chỉnh độ sáng một cách phi tuyến tính để kéo lại chi
-    tiết trong các vùng trung tính và tối.
-3.  Auto-Brightness/Gain Control: Tự động phân tích độ sáng của vùng chứa khuôn
-    mặt (Face ROI) và điều chỉnh kỹ thuật số nếu ảnh quá tối.
-
-C. Giải pháp Mô hình AI (Inference Optimization)
-
-1.  Nâng cấp Model Detector: Hiện tại dự án có scrfd_2.5g.onnx. Model này nặng
-    hơn nhưng chính xác và bền bỉ hơn nhiều trong điều kiện ánh sáng phức tạp  
-    so với bản 500m.
-2.  Cân chỉnh Threshold: Thiết lập ngưỡng tin cậy (Confidence Threshold) động.
-    Nếu môi trường tối, có thể hạ thấp ngưỡng detection nhưng tăng cường bước  
-    Validation ở các frame sau.
-3.  Temporal Filtering (Lọc theo thời gian): Thay vì chỉ lấy 1 frame, hãy tích
-    lũy thông tin từ 3-5 frame liên tiếp để giảm ảnh hưởng của nhiễu tức thời.
-
-D. Giải pháp Bố trí (Physical Placement)
-
-- Vị trí lắp đặt: Tránh đặt camera đối diện cửa sổ hoặc dưới đèn tuýp trực  
-  diện.
-- Góc nghiêng: Đặt camera hơi cao hơn tầm mắt và nghiêng xuống để tận dụng ánh
-  sáng dội từ sàn nhà hoặc mặt bàn (thường đều hơn).
-
-4. Kết luận & Khuyến nghị
-   Vấn đề bạn gặp trên laptop là bình thường do giới hạn phần cứng. Khi chuyển
-   sang Raspberry Pi với camera 8MP-16MP, chất lượng sẽ cải thiện đáng kể.
-
-Khuyến nghị thực hiện ngay:
-
-1.  Thử nghiệm thay scrfd_500m bằng scrfd_2.5g để xem mức độ cải thiện.
-2.  Áp dụng thuật toán CLAHE (có sẵn trong OpenCV) vào bước tiền xử lý trong  
-    app/vision/detector.py hoặc app/utils/image_ops.py.
-3.  Nếu lắp đặt thực tế, bắt buộc phải có giải pháp đèn LED trợ sáng để đảm bảo
-    hệ thống hoạt động ổn định 24/7 bất kể thời tiết/ánh sáng văn phòng.
+Okay, bắt đầu với phase này thì cần khá nhiều thay đổi về chức năng lẫn UX/UI cho hệ thống, cần cẩn trọng phân tích tất cả các thành phần hiện tại và lên kế hoạch kỹ trước khi bắt đầu làm gì đó ở phase này.
 
 ---
 
-Người thực hiện: Gemini CLI (Senior AI Engineer)
+Bắt đầu với việc phân tích kho lưu trữ này và những ý tưởng, yêu cầu được liệt kê dưới đây sau đó tạo kế hoạch triển khai từng bước để thêm xác thực. Chưa được chỉnh sửa bất kỳ tệp nào!
+
+## 1. Thay đổi khi Enrollment
+
+Đối với việc Enrollment, thay vì lấy tự động các frame và trích xuất embedding trung bình thì sẽ tiến hành lấy từng frame với mỗi frame sẽ là mỗi góc mặt khác nhau của user.
+
+- Khía cạnh phân tích hệ thống (phía server và AI) đã được nêu rõ trong file @docs/face_pose.md .
+- Khía cạnh UX/UI, khi điền đầy đủ thông tin và bấm Enrollment thì sẽ bắt đầu hiện lên một button với lần lượt hiển thị trong button là số từ 1 - 5 và phần text ví dụ "1 - Frontal" ngay phía dưới camera preview để user căn chỉnh khuôn mặt và khi ấn vào button đó thì tiến hành capture frame lại và chuyển sang tiếp theo với góc mặt khác. (đối với check-in thì không cần)
+
+-> Với thay đổi như vậy, sẽ hi vọng cải thiện hiệu năng của hệ thống
+
+\*Lưu ý: Giữ nguyên các phần liên quan đến liveness, tuy hiện tại set ở mức 0 hoặc bỏ qua, nhưng khi hệ thống hoàn thiện sẽ phải bắt buộc sử dụng.
+
+## 2. Thay đổi trong camera preview
+
+Đối với camera preview cần thêm một khung face guide với tỉ lệ % sao cho phù hợp với nhiều frame camera. Các phân tích cụ thể được viết trong file @docs/face_guide.md , tóm gọn lại yêu cầu của tôi đối với phần này như sau:
+
+- Cần có một khung hình vuông để đảm bảo user đưa khuôn mặt vào trong khung để căng chỉnh, đảm bảo khoảng cách vừa đủ và khi crop sẽ có chất lượng tốt nhất.
+- Kích thước của khung là theo một tỉ lệ % nhất định được đề cập trong file face_guide.md như đã nêu. Về phần khung thì cho một khung mảnh màu xanh (blue hoặc cyan) phía trong khung thì hình ảnh bình thường, phía ngoài khung thì thêm một lớp opacity hoặc làm tối, mục đích để tăng trải nghiệm và user dễ nhận biết cần đưa mặt vào trong khung hơn.
+  --> Khi này nếu khuôn mặt user đã được xác định nằm trong khuôn thì mới tiến hành flow check-in. Vì vậy tôi nghĩ rằng việc xác định khuôn mặt user đã ở trong khung hay chưa nên tích hợp vào UX/UI thay vì service BE / AI để giảm tải.
+
+==> Cấu trúc hệ thống giữ nguyên việc server BE / AI chỉ xử lý các phần liên quan đến 2 flow, các phần khác nếu có thể thì để UX/UI (phía FE) xử lý, miễn sao hợp lý.
+
+# Bước đầu tiên:
+
+Phân tích yêu cầu ở trên cùng các file cụ thể được đề cập và kho lưu trữ này sau đó tạo kế hoạch triển khai từng bước. Chưa được chỉnh sửa bất kỳ tệp code nào.
+
+trả về:
+
+- kế hoạch triển khai feature
+
+- các file cần chỉnh sửa
+
+- rủi ro tiềm ẩn
+
+- chiến lược test
+
+(1 file plan trong @docs/plans/ và kế hoạch triển khai cụ thể trong @tasks/todo.md)
+
+---
+
+Note:
+
+1.  file @./docs/note.md chứa những lưu ý và những lỗi tôi từng mắc phải cũng như những gợi ý để tránh sai.
+
+2.  file @./docs/Skeleton Project.md cho biết tổng quan và hướng dẫn dự án, file @./docs/Flow System.md chứa các hướng dẫn về flow của hệ thống (có thể có sai sót), file @./docs/InsightFace.md chứa các hướng dẫn tham khảo code của InsightFace Repo mà ở đó các mã nguồn cần thiết tôi đã copy về và đặt trong @./app/insightface_utils/.., file @./docs/model_detail.md chứa các input và output của model onnx mà tôi đã dùng <https://netron.app/> để xem, file @./docs/scrfd_research.md chứa một số research của tôi về mô hình detect scrfd_500m_bnkps.onnx (có thể có sai sót), có một mô hình scrfd nữa mà tôi mới thêm vào là scrfd_2.5g.onnx (input và output của model cũng được trình bày trong @./docs/model_detail.md).
+
+3.  đọc file @SKILL_GUIDE.md để tìm skills phù hợp nếu cần.

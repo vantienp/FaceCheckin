@@ -1,11 +1,29 @@
-# Task: Database Management Script for Testing
+# Tasks: Face Guide System & Multi-Pose Enrollment
 
-## Plan
-- [ ] Create `scripts/clean_db.py` to manage test data.
-- [ ] Implement `list_employees()` to show current data.
-- [ ] Implement `delete_employee(employee_id)` to remove from SQLite (Note: FAISS rebuild is complex without raw embeddings, so this will focus on SQLite for now or clear FAISS entirely).
-- [ ] Implement `clear_all()` to wipe both SQLite and FAISS for fresh testing.
-- [ ] Verify script functionality.
+## Phase 1: Face Guide & Vision Utils
+- [x] Update `app/configs/config.yaml` with Face Guide parameters.
+- [x] Implement `app/vision/face_selector.py` with `select_largest_face`.
+- [x] Implement `app/vision/face_guide.py` with `FaceGuide` validation logic.
+- [x] Update `app/utils/image_ops.py` with `draw_face_guide` and `draw_feedback`.
+- [x] Integrate Face Guide into `app/main.py`'s `gen_frames`.
+- [x] Verify Face Guide overlay and feedback on UI.
 
-## Progress
-- 2026-03-16: Research completed. Plan drafted.
+## Phase 2: Multi-Pose Enrollment
+- [x] Update `app/ui/templates/index.html` with a 5-step enrollment UI.
+- [x] Implement individual pose capture buttons and status indicators in JS.
+- [x] Add `POST /enroll/capture_pose` endpoint in `app/main.py`.
+- [x] Update `app/services/enrollment_service.py` to handle 5 embeddings per user.
+- [x] Update `POST /enroll` (finalize) to save all captured poses to FAISS and SQLite.
+- [x] Verify enrollment flow and multi-pose recognition accuracy.
+
+## Phase 3: Cleanup & Optimization
+- [ ] Refactor `SCRFDDetector` to move decoding logic to `scrfd_decoder.py`.
+- [ ] Optimize overlay drawing using NumPy slicing for better FPS.
+- [ ] Final verification of the whole system.
+
+---
+
+## Progress Tracking
+- 2026-03-16: Plan drafted in `docs/plans/2026-03-16-face-guide-and-multi-pose-enrollment.md`.
+- 2026-03-16: Initialized `tasks/todo.md` with new tasks.
+- 2026-03-16: Completed Phase 1 and Phase 2 implementation.

@@ -13,6 +13,8 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.capture.camera_service import CameraService
 from app.pipeline.face_pipeline import FacePipeline
+from app.vision.face_guide import FaceGuide
+from app.vision.face_selector import select_largest_face
 from app.storage.sqlite_db import SQLiteDB
 from app.storage.employee_repo import EmployeeRepository
 from app.storage.checkin_repo import CheckinRepository
@@ -22,7 +24,7 @@ from app.services.enrollment_service import EnrollmentService
 from app.services.checkin_service import CheckinService
 from app.services.anti_spam import AntiSpamService
 from app.core.logger import get_logger
-from app.utils.image_ops import draw_corner_rect
+from app.utils.image_ops import draw_corner_rect, draw_face_guide, draw_feedback
 
 logger = get_logger("WebAPI")
 app = FastAPI(title="Internal Face Checkin System")
@@ -38,13 +40,14 @@ checkin_repo = CheckinRepository(db)
 faiss_db = FaissDB()
 matcher = Matcher(faiss_db)
 pipeline = FacePipeline()
+face_guide = FaceGuide()
 anti_spam = AntiSpamService(checkin_repo)
 
 enroll_service = EnrollmentService(pipeline, matcher, emp_repo)
 checkin_service = CheckinService(pipeline, matcher, checkin_repo, emp_repo, anti_spam)
 
 # Global state for UI feedback
-last_result = {"status": "WAITING", "name": "None", "score": 0.0}
+last_result = {"status": "WAITING", "name": "None", "score": 0.0, "guide_status": "NO_FACE"}
 
 @app.on_event("startup")
 def startup_event():
@@ -63,7 +66,7 @@ def shutdown_event():
 def gen_frames():
     global last_result
     last_process_time = 0
-    process_interval = 0.5  # seconds between checkin checks (reduced for better responsiveness)
+    process_interval = 0.5  # seconds between checkin checks
 
     while True:
         try:
@@ -72,30 +75,48 @@ def gen_frames():
                 time.sleep(0.01)
                 continue
                 
-            # 1. Fast path: Face detection for UI corner frame (Smooth FPS)
-            # Use try-except inside to prevent one frame error from killing the generator
+            # 1. Face Guide: Calculate and Draw Guide Box
+            guide_box = face_guide.get_guide_box(frame.shape)
+            is_valid_pos = False
+            status_msg = "NO_FACE"
+            
+            # 2. Fast path: Face detection for UI corner frame and Guide check
             faces = []
             try:
                 faces = pipeline.detector.detect(frame)
-                for face in faces:
-                    draw_corner_rect(frame, face.bbox)
+                best_face = select_largest_face(faces)
+                
+                if best_face:
+                    status_msg, is_valid_pos = face_guide.validate(best_face, frame.shape)
+                    # Draw corner rect for the best face
+                    color = (0, 255, 0) if is_valid_pos else (255, 255, 0)
+                    draw_corner_rect(frame, best_face.bbox, color=color)
+                    
+                    if not is_valid_pos:
+                        draw_feedback(frame, status_msg.replace("_", " "))
+                
+                # Update global status for UI feedback
+                last_result["guide_status"] = status_msg
+                
             except Exception as e:
                 logger.error(f"Detection error: {e}")
 
-            # 2. Slow path: Full AI processing for checkin (Cooldown + Reusing faces)
+            # 3. Draw the Face Guide overlay
+            draw_face_guide(frame, guide_box, is_valid=is_valid_pos)
+
+            # 4. Slow path: Full AI processing (ONLY if face is valid in guide box)
             current_time = time.time()
-            if faces and (current_time - last_process_time > process_interval):
+            if is_valid_pos and (current_time - last_process_time > process_interval):
                 try:
-                    # Pass pre-detected faces to avoid running detection again inside process_frame
-                    result = checkin_service.process_frame(frame, detection_result=faces)
+                    # Pass pre-detected face to avoid running detection again
+                    result = checkin_service.process_frame(frame, detection_result=[best_face])
                     if result:
-                        last_result = result
+                        # Merge check-in result with guide status
+                        last_result.update(result)
                         last_process_time = current_time
-                        if result.get("status") == "FAILED" and "reason" in result:
-                            logger.warning(f"Check-in attempt failed: {result['reason']}")
                 except Exception as e:
                     logger.error(f"Full AI processing error: {e}")
-                    last_result = {"status": "FAILED", "reason": "Processing Error"}
+                    last_result.update({"status": "FAILED", "reason": "Processing Error"})
 
             ret, buffer = cv2.imencode('.jpg', frame)
             frame_bytes = buffer.tobytes()
@@ -104,7 +125,7 @@ def gen_frames():
                    
         except Exception as e:
             logger.error(f"Critical error in gen_frames: {e}")
-            time.sleep(0.1) # Cool down on critical error
+            time.sleep(0.1)
             continue
 
 @app.get("/", response_class=HTMLResponse)
@@ -123,18 +144,58 @@ async def get_status():
 async def get_history(limit: int = 5):
     return checkin_repo.get_history(limit=limit)
 
-@app.post("/enroll")
-async def enroll(employee_id: str = Form(...), name: str = Form(...), department: str = Form(None)):
-    logger.info(f"Enrollment request for {employee_id} - {name}")
-    # Capture 5 frames
-    frames = []
-    for _ in range(10): 
-        f = camera.read()
-        if f is not None: frames.append(f)
-        time.sleep(0.2)
+@app.post("/enroll/capture")
+async def enroll_capture(employee_id: str = Form(...), pose: str = Form(...)):
+    """
+    Capture a single pose for an employee enrollment session.
+    """
+    logger.info(f"Capture request: {employee_id} - Pose: {pose}")
+    frame = camera.read()
+    if frame is None:
+        return {"status": "FAILED", "reason": "Camera not ready"}
+        
+    embedding = enroll_service.capture_pose(frame)
+    if embedding is None:
+        return {"status": "FAILED", "reason": "No valid face in guide box"}
+        
+    # Store in temporary dict
+    if employee_id not in enroll_service._temp_enrollments:
+        enroll_service._temp_enrollments[employee_id] = []
     
-    success = enroll_service.enroll(employee_id, name, frames, department)
+    # In a real system, we'd store by pose name, but here we just append up to 5
+    enroll_service._temp_enrollments[employee_id].append(embedding)
+    
+    return {
+        "status": "SUCCESS", 
+        "count": len(enroll_service._temp_enrollments[employee_id]),
+        "pose": pose
+    }
+
+@app.post("/enroll/finalize")
+async def enroll_finalize(employee_id: str = Form(...), name: str = Form(...), department: str = Form(None)):
+    """
+    Finalize enrollment with all captured poses.
+    """
+    logger.info(f"Finalizing enrollment: {employee_id} - {name}")
+    
+    embeddings = enroll_service._temp_enrollments.get(employee_id, [])
+    if not embeddings:
+        return {"status": "FAILED", "reason": "No poses captured"}
+        
+    success = enroll_service.enroll(employee_id, name, embeddings, department)
+    
+    # Cleanup
+    if success and employee_id in enroll_service._temp_enrollments:
+        del enroll_service._temp_enrollments[employee_id]
+        
     return {"status": "SUCCESS" if success else "FAILED"}
+
+@app.post("/enroll/reset")
+async def enroll_reset(employee_id: str = Form(...)):
+    """Reset temporary enrollment data for an employee."""
+    if employee_id in enroll_service._temp_enrollments:
+        del enroll_service._temp_enrollments[employee_id]
+    return {"status": "SUCCESS"}
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000)

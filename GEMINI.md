@@ -67,5 +67,5 @@ All AI agents working on this project MUST adhere to the following principles fr
 ## User rule
 
 1. Keep all project code in English, while using Vietnamese in conversations and documentation files within @./docs/
-2. Always carefully read the documentation in the @./docs/ directory and follow the requirements in the @./Agent.md file. When using a skill, read the @./skills/GUIDE.md file first and choose the appropriate skill to use.
+2. Always carefully read the documentation in the @./docs/ directory and follow the requirements in the @./Agent.md file. When using a skill, read the @SKILL_GUIDE.md file first and choose the appropriate skill to use.
 3. Proactively evaluate the current source code before making modification decisions to minimize conflicts.

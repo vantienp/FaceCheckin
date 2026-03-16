@@ -2,6 +2,7 @@ import numpy as np
 from typing import List, Optional
 from app.vision.detector import SCRFDDetector
 from app.vision.alignment import FaceAligner
+from app.vision.face_selector import select_largest_face
 from app.ai.liveness import LivenessCheck
 from app.ai.embedder import FaceEmbedder
 from app.core.types import FaceResult, FaceBox
@@ -37,12 +38,8 @@ class FacePipeline:
 
         # 2. Selection (Simple selection if only_best is True)
         if only_best and len(faces) > 1:
-            # Select face with largest area * score
-            def face_quality(f: FaceBox):
-                x1, y1, x2, y2 = f.bbox
-                area = (x2 - x1) * (y2 - y1)
-                return area * f.score
-            faces = [max(faces, key=face_quality)]
+            best_face = select_largest_face(faces)
+            faces = [best_face] if best_face else []
 
         results = []
         for face in faces:
@@ -52,11 +49,8 @@ class FacePipeline:
             # 4. Liveness Check
             is_real, liveness_score = self.liveness.is_real(aligned_face)
             
-            # 5. Embedding (Lenient threshold for internal PoC: 0.3)
-            embedding = None
-            # if liveness_score > 0.2:
-            #     embedding = self.embedder.embed(aligned_face)
-            embedding = self.embedder.embed(aligned_face) # auto pass liveness
+            # 5. Embedding
+            embedding = self.embedder.embed(aligned_face)
                 
             results.append(FaceResult(
                 bbox=face.bbox,

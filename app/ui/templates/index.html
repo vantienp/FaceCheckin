@@ -8,7 +8,7 @@
         .container { width: 100%; max-width: 1400px; display: flex; gap: 20px; align-items: flex-start; }
         
         .column { display: flex; flex-direction: column; gap: 20px; }
-        .side-col { flex: 1; min-width: 300px; }
+        .side-col { flex: 1; min-width: 320px; }
         .main-col { flex: 1.5; }
 
         .video-box { background: #000; border-radius: 12px; overflow: hidden; box-shadow: 0 8px 30px rgba(0,0,0,0.2); border: 4px solid #fff; position: relative; }
@@ -19,6 +19,7 @@
         input:focus { border-color: #1877f2; outline: none; }
         button { width: 100%; padding: 14px; background: #1877f2; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 1em; transition: background 0.2s; }
         button:hover { background: #166fe5; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
         
         .status-success { color: #28a745; font-weight: bold; font-size: 1.4em; }
         .status-fail { color: #dc3545; font-weight: bold; }
@@ -29,6 +30,22 @@
         
         #enroll-msg { margin-top: 10px; font-weight: bold; text-align: center; }
         
+        /* Enrollment Steps */
+        .enroll-steps { display: flex; justify-content: space-between; margin-top: 15px; gap: 5px; }
+        .step { flex: 1; height: 10px; background: #eee; border-radius: 5px; position: relative; }
+        .step.active { background: #1877f2; }
+        .step.done { background: #28a745; }
+        .step-label { font-size: 11px; text-align: center; margin-top: 12px; color: #65676b; }
+        
+        #capture-btn { margin-top: 20px; background: #42b72a; }
+        #capture-btn:hover { background: #36a420; }
+        
+        #guide-feedback { 
+            position: absolute; top: 20px; left: 0; right: 0; text-align: center;
+            color: white; font-weight: bold; font-size: 1.2em; text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            pointer-events: none;
+        }
+
         /* History Styles */
         .history-list { max-height: 350px; overflow-y: auto; }
         .history-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #f0f2f5; }
@@ -47,10 +64,24 @@
             <div class="panel">
                 <h2>Employee Enrollment</h2>
                 <form id="enrollForm">
-                    <input type="text" name="employee_id" placeholder="Employee ID (e.g. EMP001)" required>
-                    <input type="text" name="name" placeholder="Full Name" required>
-                    <input type="text" name="department" placeholder="Department">
-                    <button type="submit">Enroll Face</button>
+                    <input type="text" id="employee_id" name="employee_id" placeholder="Employee ID (e.g. EMP001)" required>
+                    <input type="text" id="full_name" name="name" placeholder="Full Name" required>
+                    <input type="text" id="department" name="department" placeholder="Department">
+                    
+                    <div id="enroll-wizard" style="display: none;">
+                        <div class="enroll-steps">
+                            <div class="step" id="step-0"><div class="step-label">Front</div></div>
+                            <div class="step" id="step-1"><div class="step-label">Down</div></div>
+                            <div class="step" id="step-2"><div class="step-label">Up</div></div>
+                            <div class="step" id="step-3"><div class="step-label">Left</div></div>
+                            <div class="step" id="step-4"><div class="step-label">Right</div></div>
+                        </div>
+                        <p id="pose-instruction" style="text-align: center; margin-top: 25px; font-weight: bold; color: #1877f2;"></p>
+                        <button type="button" id="capture-btn">Capture Pose</button>
+                    </div>
+                    
+                    <button type="submit" id="start-enroll-btn">Start Enrollment</button>
+                    <button type="button" id="reset-enroll-btn" style="display: none; margin-top: 10px; background: #65676b;">Cancel</button>
                 </form>
                 <div id="enroll-msg"></div>
             </div>
@@ -59,6 +90,7 @@
         <!-- Middle: Camera Preview -->
         <div class="column main-col">
             <div class="video-box">
+                <div id="guide-feedback"></div>
                 <img src="/video_feed" width="100%" style="display: block;">
             </div>
         </div>
@@ -83,6 +115,9 @@
 
     <script>
         let lastSuccessfulId = null;
+        let enrollmentMode = false;
+        let currentStep = 0;
+        const poses = ["Frontal", "Down", "Up", "Left", "Right"];
 
         // Update status every 500ms
         setInterval(async () => {
@@ -90,7 +125,23 @@
                 const res = await fetch('/status');
                 const data = await res.json();
                 const display = document.getElementById('status-display');
+                const guideFeedback = document.getElementById('guide-feedback');
 
+                // Update Guide Feedback
+                if (data.guide_status === 'OK') {
+                    guideFeedback.innerText = "HOLD STILL";
+                    guideFeedback.style.color = "#28a745";
+                    if (enrollmentMode) document.getElementById('capture-btn').disabled = false;
+                } else if (data.guide_status === 'NO_FACE') {
+                    guideFeedback.innerText = "";
+                    if (enrollmentMode) document.getElementById('capture-btn').disabled = true;
+                } else {
+                    guideFeedback.innerText = data.guide_status.replace("_", " ");
+                    guideFeedback.style.color = "#ffc107"; // Yellow
+                    if (enrollmentMode) document.getElementById('capture-btn').disabled = true;
+                }
+
+                // Update Check-in Result
                 if (data.status === 'SUCCESS') {
                     display.classList.add('success-bg');
                     display.innerHTML = `<div>
@@ -119,7 +170,7 @@
             } catch (e) {}
         }, 500);
 
-        // Update History every 2 seconds
+        // Update History
         async function updateHistory() {
             try {
                 const res = await fetch('/history');
@@ -141,39 +192,127 @@
                 }
             } catch (e) {}
         }
+        setInterval(updateHistory, 5000);
+        updateHistory();
 
-        setInterval(updateHistory, 2000);
-        updateHistory(); // Initial call
+        // --- Enrollment Logic ---
+        const startBtn = document.getElementById('start-enroll-btn');
+        const resetBtn = document.getElementById('reset-enroll-btn');
+        const captureBtn = document.getElementById('capture-btn');
+        const wizard = document.getElementById('enroll-wizard');
+        const enrollMsg = document.getElementById('enroll-msg');
+        const poseInstr = document.getElementById('pose-instruction');
 
-        // Handle Enrollment
-        document.getElementById('enrollForm').onsubmit = async (e) => {
-            e.preventDefault();
-            const formData = new FormData(e.target);
-            const msg = document.getElementById('enroll-msg');
-            const btn = e.target.querySelector('button');
-            
-            msg.innerText = "Capturing frames, please look at the camera...";
-            msg.style.color = "#1877f2";
-            btn.disabled = true;
+        startBtn.onclick = (e) => {
+            if (!enrollmentMode) {
+                const empId = document.getElementById('employee_id').value;
+                const name = document.getElementById('full_name').value;
+                if (!empId || !name) return;
 
-            try {
-                const res = await fetch('/enroll', { method: 'POST', body: formData });
-                const data = await res.json();
-                if (data.status === 'SUCCESS') {
-                    msg.innerText = "Enrollment Successful!";
-                    msg.style.color = "#28a745";
-                    e.target.reset();
-                } else {
-                    msg.innerText = "Enrollment Failed. Try again.";
-                    msg.style.color = "#dc3545";
-                }
-            } catch (err) {
-                msg.innerText = "Server Error.";
-                msg.style.color = "#dc3545";
-            } finally {
-                btn.disabled = false;
+                enrollmentMode = true;
+                currentStep = 0;
+                wizard.style.display = 'block';
+                resetBtn.style.display = 'block';
+                startBtn.style.display = 'none';
+                
+                updateWizard();
+                enrollMsg.innerText = "Capturing 5 poses for better accuracy.";
+                enrollMsg.style.color = "#1877f2";
             }
         };
+
+        resetBtn.onclick = async () => {
+            const empId = document.getElementById('employee_id').value;
+            await fetch('/enroll/reset', { 
+                method: 'POST', 
+                body: new URLSearchParams({'employee_id': empId}) 
+            });
+            cancelEnrollment();
+        };
+
+        function cancelEnrollment() {
+            enrollmentMode = false;
+            wizard.style.display = 'none';
+            resetBtn.style.display = 'none';
+            startBtn.style.display = 'block';
+            enrollMsg.innerText = "";
+            document.querySelectorAll('.step').forEach(s => {
+                s.classList.remove('active', 'done');
+            });
+        }
+
+        function updateWizard() {
+            poseInstr.innerText = `Step ${currentStep + 1}: Look ${poses[currentStep]}`;
+            document.querySelectorAll('.step').forEach((s, i) => {
+                s.classList.remove('active');
+                if (i < currentStep) s.classList.add('done');
+                if (i === currentStep) s.classList.add('active');
+            });
+            if (currentStep >= 5) {
+                finalizeEnrollment();
+            }
+        }
+
+        captureBtn.onclick = async () => {
+            const empId = document.getElementById('employee_id').value;
+            captureBtn.disabled = true;
+            enrollMsg.innerText = "Processing pose...";
+            
+            try {
+                const formData = new FormData();
+                formData.append('employee_id', empId);
+                formData.append('pose', poses[currentStep]);
+
+                const res = await fetch('/enroll/capture', { method: 'POST', body: formData });
+                const data = await res.json();
+
+                if (data.status === 'SUCCESS') {
+                    enrollMsg.innerText = `Pose ${poses[currentStep]} captured!`;
+                    enrollMsg.style.color = "#28a745";
+                    currentStep++;
+                    updateWizard();
+                } else {
+                    enrollMsg.innerText = "Error: " + data.reason;
+                    enrollMsg.style.color = "#dc3545";
+                }
+            } catch (err) {
+                enrollMsg.innerText = "Server error.";
+            } finally {
+                captureBtn.disabled = false;
+            }
+        };
+
+        async function finalizeEnrollment() {
+            const empId = document.getElementById('employee_id').value;
+            const name = document.getElementById('full_name').value;
+            const dept = document.getElementById('department').value;
+            
+            enrollMsg.innerText = "Finalizing enrollment...";
+            enrollMsg.style.color = "#1877f2";
+
+            try {
+                const formData = new FormData();
+                formData.append('employee_id', empId);
+                formData.append('name', name);
+                formData.append('department', dept);
+
+                const res = await fetch('/enroll/finalize', { method: 'POST', body: formData });
+                const data = await res.json();
+                
+                if (data.status === 'SUCCESS') {
+                    enrollMsg.innerText = "Enrollment Successful!";
+                    enrollMsg.style.color = "#28a745";
+                    setTimeout(cancelEnrollment, 2000);
+                } else {
+                    enrollMsg.innerText = "Finalize Failed: " + (data.reason || "");
+                    enrollMsg.style.color = "#dc3545";
+                    currentStep = 0; // Restart
+                    updateWizard();
+                }
+            } catch (err) {
+                enrollMsg.innerText = "Finalize Server Error.";
+            }
+        }
     </script>
 </body>
 </html>
