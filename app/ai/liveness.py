@@ -28,24 +28,22 @@ class LivenessCheck:
         blob = cv2.dnn.blobFromImage(img, 1.0, self.input_size, (0, 0, 0), swapRB=True)
         return blob
 
-    def is_real(self, face_img: np.ndarray, threshold: float = 0.5) -> bool:
+    def is_real(self, face_img: np.ndarray, threshold: float = 0.5) -> tuple[bool, float]:
         """
         Predict if the face is real.
         :param face_img: Aligned face image
-        :return: True if real, False otherwise
+        :return: (is_real, real_score)
         """
         blob = self.preprocess(face_img)
         outputs = self.model.forward(blob)
         
-        # Output is (1, 3) - logits for [fake, real, fake2] or similar
-        # Applying softmax to get probabilities
+        # Output is (1, 3) - logits
         logits = outputs[0][0]
         probs = np.exp(logits) / np.sum(np.exp(logits))
         
         # Index 1 is usually "real" in MiniFASNetV2 standard exports
-        real_score = probs[1]
+        real_score = float(probs[1])
         
         is_real_face = real_score > threshold
-        logger.debug(f"Liveness score: {real_score:.4f}, Is real: {is_real_face}")
         
-        return is_real_face
+        return is_real_face, real_score

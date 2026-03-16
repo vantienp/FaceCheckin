@@ -69,3 +69,13 @@ class OnnxModel:
         Return the list of output node names.
         """
         return self.output_names
+
+    def close(self):
+        """Explicitly release the inference session."""
+        if hasattr(self, 'session'):
+            # Some versions of onnxruntime might not have explicit session cleanup,
+            # but deleting the reference helps GC.
+            del self.session
+            
+    def __del__(self):
+        self.close()

@@ -52,37 +52,60 @@ def startup_event():
 
 @app.on_event("shutdown")
 def shutdown_event():
+    logger.info("Shutting down WebAPI...")
     camera.stop()
+    # Explicitly clear resources
+    if hasattr(pipeline, 'detector'):
+        del pipeline.detector
     db.close()
+    logger.info("WebAPI shutdown complete.")
 
 def gen_frames():
     global last_result
     last_process_time = 0
-    process_interval = 1.0  # seconds between checkin checks
+    process_interval = 0.5  # seconds between checkin checks (reduced for better responsiveness)
 
     while True:
-        frame = camera.read()
-        if frame is None:
-            time.sleep(0.01)
+        try:
+            frame = camera.read()
+            if frame is None:
+                time.sleep(0.01)
+                continue
+                
+            # 1. Fast path: Face detection for UI corner frame (Smooth FPS)
+            # Use try-except inside to prevent one frame error from killing the generator
+            faces = []
+            try:
+                faces = pipeline.detector.detect(frame)
+                for face in faces:
+                    draw_corner_rect(frame, face.bbox)
+            except Exception as e:
+                logger.error(f"Detection error: {e}")
+
+            # 2. Slow path: Full AI processing for checkin (Cooldown + Reusing faces)
+            current_time = time.time()
+            if faces and (current_time - last_process_time > process_interval):
+                try:
+                    # Pass pre-detected faces to avoid running detection again inside process_frame
+                    result = checkin_service.process_frame(frame, detection_result=faces)
+                    if result:
+                        last_result = result
+                        last_process_time = current_time
+                        if result.get("status") == "FAILED" and "reason" in result:
+                            logger.warning(f"Check-in attempt failed: {result['reason']}")
+                except Exception as e:
+                    logger.error(f"Full AI processing error: {e}")
+                    last_result = {"status": "FAILED", "reason": "Processing Error"}
+
+            ret, buffer = cv2.imencode('.jpg', frame)
+            frame_bytes = buffer.tobytes()
+            yield (b'--frame\r\n'
+                   b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n')
+                   
+        except Exception as e:
+            logger.error(f"Critical error in gen_frames: {e}")
+            time.sleep(0.1) # Cool down on critical error
             continue
-            
-        # 1. Fast path: Face detection for UI corner frame (Smooth FPS)
-        faces = pipeline.detector.detect(frame)
-        for face in faces:
-            draw_corner_rect(frame, face.bbox)
-
-        # 2. Slow path: Full AI processing for checkin (Cooldown)
-        current_time = time.time()
-        if faces and (current_time - last_process_time > process_interval):
-            result = checkin_service.process_frame(frame)
-            if result:
-                last_result = result
-                last_process_time = current_time
-
-        ret, buffer = cv2.imencode('.jpg', frame)
-        frame_bytes = buffer.tobytes()
-        yield (b'--frame\r\n'
-               b'Content-Type: image/jpeg\r\n\r\n' + frame_bytes + b'\r\n')
 
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request):

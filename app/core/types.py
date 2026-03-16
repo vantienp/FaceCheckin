@@ -21,6 +21,7 @@ class FaceResult:
     bbox: tuple
     embedding: np.ndarray | None = None
     liveness: bool = False
+    liveness_score: float = 0.0
     tracker_id: int | None = None
     score: float = 0.0
 

@@ -30,6 +30,10 @@ class CameraService:
     def _open_camera(self) -> bool:
         """Initialize OpenCV camera capture."""
         try:
+            # Explicitly release before re-opening to clear OS-level locks
+            if self.cap:
+                self.cap.release()
+                
             self.cap = cv2.VideoCapture(self.camera_id)
             if not self.cap.isOpened():
                 logger.error(f"Failed to open camera with ID: {self.camera_id}")
@@ -37,6 +41,9 @@ class CameraService:
                 
             self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
             self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
+            
+            # Wait a bit for hardware to stabilize
+            time.sleep(0.5)
             
             # Re-read actual resolution (some cameras might not support requested resolution)
             actual_w = self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)
@@ -53,6 +60,9 @@ class CameraService:
         if self.is_running:
             return True
             
+        # Ensure buffer is fresh on start
+        self.buffer.clear()
+        
         if not self._open_camera():
             return False
             

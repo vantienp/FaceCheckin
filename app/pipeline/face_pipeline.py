@@ -18,15 +18,20 @@ class FacePipeline:
         self.embedder = FaceEmbedder()
         logger.info("FacePipeline components initialized.")
 
-    def process(self, frame: np.ndarray, only_best: bool = True) -> List[FaceResult]:
+    def process(self, frame: np.ndarray, only_best: bool = True, pre_detected_faces: Optional[List[FaceBox]] = None) -> List[FaceResult]:
         """
         Full processing pipeline for a single frame.
         :param frame: Input image (BGR)
         :param only_best: If True, process only the best face based on detection score/area.
+        :param pre_detected_faces: Optional pre-calculated detection result to save CPU.
         :return: List of FaceResult objects.
         """
-        # 1. Detection
-        faces = self.detector.detect(frame)
+        # 1. Detection (Skip if pre-detected faces provided)
+        if pre_detected_faces is not None:
+            faces = pre_detected_faces
+        else:
+            faces = self.detector.detect(frame)
+            
         if not faces:
             return []
 
@@ -45,17 +50,18 @@ class FacePipeline:
             aligned_face = self.aligner.align(frame, face.landmark)
             
             # 4. Liveness Check
-            is_real = self.liveness.is_real(aligned_face)
+            is_real, liveness_score = self.liveness.is_real(aligned_face)
             
-            # 5. Embedding (Only if real face)
+            # 5. Embedding (Lenient threshold for internal PoC: 0.3)
             embedding = None
-            if is_real:
+            if liveness_score > 0.3:
                 embedding = self.embedder.embed(aligned_face)
                 
             results.append(FaceResult(
                 bbox=face.bbox,
                 embedding=embedding,
                 liveness=is_real,
+                liveness_score=liveness_score,
                 score=face.score
             ))
             

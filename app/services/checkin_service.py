@@ -22,17 +22,27 @@ class CheckinService:
         self.employee_repo = employee_repo
         self.anti_spam = anti_spam
 
-    def process_frame(self, frame: np.ndarray) -> Optional[Dict]:
+    def process_frame(self, frame: np.ndarray, detection_result: Optional[Dict] = None) -> Optional[Dict]:
         """
         Process a single frame for check-in.
+        :param frame: The image frame.
+        :param detection_result: Optional pre-calculated detection result to save CPU.
         """
-        results = self.pipeline.process(frame, only_best=True)
+        if detection_result:
+            # Wrap pre-detected bbox into a format pipeline.process can handle or 
+            # bypass pipeline.detector.detect
+            results = self.pipeline.process(frame, only_best=True, pre_detected_faces=detection_result)
+        else:
+            results = self.pipeline.process(frame, only_best=True)
+            
         if not results:
             return None
             
         res = results[0]
-        if not res.liveness or res.embedding is None:
-            return {"status": "FAILED", "reason": "Liveness check failed or no face"}
+        # Soft liveness check for internal systems (0.3 instead of 0.5)
+        if res.liveness_score < 0.3 or res.embedding is None:
+            logger.debug(f"Check-in failed: Liveness={res.liveness_score:.4f}, Embedding={'set' if res.embedding is not None else 'None'}")
+            return {"status": "FAILED", "reason": f"Liveness check failed ({res.liveness_score:.2f})"}
             
         # Match against FAISS
         employee_id, score = self.matcher.match(res.embedding)
