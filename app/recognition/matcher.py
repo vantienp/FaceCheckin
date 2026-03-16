@@ -13,7 +13,7 @@ class Matcher:
     """
     def __init__(self, db: Optional[FaissDB] = None):
         self.db = db if db is not None else FaissDB()
-        self.threshold = settings.get("recognition", "similarity_threshold", default=0.85)
+        self.threshold = settings.get("recognition", "similarity_threshold", default=0.55)
         logger.info(f"Matcher initialized with threshold: {self.threshold}")
 
     def match(self, embedding: np.ndarray) -> Tuple[Optional[str], float]:

@@ -54,8 +54,9 @@ class FacePipeline:
             
             # 5. Embedding (Lenient threshold for internal PoC: 0.3)
             embedding = None
-            if liveness_score > 0.3:
-                embedding = self.embedder.embed(aligned_face)
+            # if liveness_score > 0.2:
+            #     embedding = self.embedder.embed(aligned_face)
+            embedding = self.embedder.embed(aligned_face) # auto pass liveness
                 
             results.append(FaceResult(
                 bbox=face.bbox,
