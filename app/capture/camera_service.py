@@ -1,3 +1,4 @@
+import logging
 import cv2
 import threading
 import time
@@ -8,7 +9,7 @@ from app.configs.setting import settings
 from app.capture.frame_buffer import FrameBuffer
 from app.core.logger import get_logger
 
-logger = get_logger("CameraService")
+logger = get_logger("CameraService", console_level=logging.INFO)
 
 class CameraService:
     """
@@ -19,6 +20,7 @@ class CameraService:
         self.camera_id = camera_id
         self.width = settings.get("camera", "width", default=1280)
         self.height = settings.get("camera", "height", default=720)
+        self.flip_horizontal = settings.get("camera", "flip_horizontal", default=False)
         
         self.cap: Optional[cv2.VideoCapture] = None
         self.buffer = FrameBuffer(max_size=buffer_size)
@@ -98,6 +100,10 @@ class CameraService:
                 logger.warning("Failed to read frame from camera. Retrying...")
                 time.sleep(0.1)
                 continue
+            
+            # Apply horizontal flip if enabled
+            if self.flip_horizontal:
+                frame = cv2.flip(frame, 1)
                 
             # Push the frame to the buffer
             self.buffer.push(frame)

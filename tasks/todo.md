@@ -1,6 +1,7 @@
 # Tasks: Face Guide System & Multi-Pose Enrollment
 
 ## Phase 1: Face Guide & Vision Utils
+
 - [x] Update `app/configs/config.yaml` with Face Guide parameters.
 - [x] Implement `app/vision/face_selector.py` with `select_largest_face`.
 - [x] Implement `app/vision/face_guide.py` with `FaceGuide` validation logic.
@@ -9,6 +10,7 @@
 - [x] Verify Face Guide overlay and feedback on UI.
 
 ## Phase 2: Multi-Pose Enrollment
+
 - [x] Update `app/ui/templates/index.html` with a 5-step enrollment UI.
 - [x] Implement individual pose capture buttons and status indicators in JS.
 - [x] Add `POST /enroll/capture_pose` endpoint in `app/main.py`.
@@ -17,6 +19,7 @@
 - [x] Verify enrollment flow and multi-pose recognition accuracy.
 
 ## Phase 3: Cleanup & Optimization
+
 - [ ] Refactor `SCRFDDetector` to move decoding logic to `scrfd_decoder.py`.
 - [ ] Optimize overlay drawing using NumPy slicing for better FPS.
 - [ ] Final verification of the whole system.
@@ -24,6 +27,7 @@
 ---
 
 ## Progress Tracking
+
 - 2026-03-16: Plan drafted in `docs/plans/2026-03-16-face-guide-and-multi-pose-enrollment.md`.
 - 2026-03-16: Initialized `tasks/todo.md` with new tasks.
 - 2026-03-16: Completed Phase 1 and Phase 2 implementation.

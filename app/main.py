@@ -76,7 +76,7 @@ def gen_frames():
                 continue
                 
             # 1. Face Guide: Calculate and Draw Guide Box
-            guide_box = face_guide.get_guide_box(frame.shape)
+            guide_box = face_guide.get_visual_guide_box(frame.shape)
             is_valid_pos = False
             status_msg = "NO_FACE"
             

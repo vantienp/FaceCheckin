@@ -1,8 +1,14 @@
+camera:
+  width: 1280
+  height: 720
+  flip_horizontal: true
+
 checkin:
   anti_spam_seconds: 15
 
 face_guide:
-  ratio: 0.4          # 40% of frame (min side)
-  size_min: 0.7       # 70% of guide box size
-  size_max: 1.2       # 120% of guide box size
-  center_offset: 0.3  # Max 30% offset from center
+  visual_ratio: 0.50 # 55% of frame (for UI display)
+  logic_ratio: 0.4 # 40% of frame (for validation logic)
+  size_min: 0.7 # 70% of guide box size
+  size_max: 1.2 # 120% of guide box size
+  center_offset: 0.3 # Max 30% offset from center

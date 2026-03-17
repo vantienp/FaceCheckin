@@ -9,17 +9,31 @@ class FaceGuide:
     Uses percentage-based calculations for consistency across camera resolutions.
     """
     def __init__(self):
-        self.ratio = settings.get("face_guide", "ratio", default=0.4)
+        # Separate ratio for UI (visual) vs Validation (logic)
+        self.visual_ratio = settings.get("face_guide", "visual_ratio", default=0.55)
+        self.logic_ratio = settings.get("face_guide", "logic_ratio", default=0.4)
+        
         self.size_min = settings.get("face_guide", "size_min", default=0.7)
         self.size_max = settings.get("face_guide", "size_max", default=1.2)
         self.center_offset = settings.get("face_guide", "center_offset", default=0.3)
 
-    def get_guide_box(self, frame_shape: Tuple[int, int]) -> Tuple[int, int, int, int]:
+    def get_visual_guide_box(self, frame_shape: Tuple[int, int]) -> Tuple[int, int, int, int]:
         """
-        Calculate guide box (x1, y1, x2, y2) centered in frame.
+        Calculate guide box (x1, y1, x2, y2) centered in frame for UI display.
+        Uses visual_ratio (default 55%).
         """
+        return self._calculate_box(frame_shape, self.visual_ratio)
+
+    def get_logic_guide_box(self, frame_shape: Tuple[int, int]) -> Tuple[int, int, int, int]:
+        """
+        Calculate guide box (x1, y1, x2, y2) centered in frame for validation logic.
+        Uses logic_ratio (default 40%).
+        """
+        return self._calculate_box(frame_shape, self.logic_ratio)
+
+    def _calculate_box(self, frame_shape: Tuple[int, int], ratio: float) -> Tuple[int, int, int, int]:
         h, w = frame_shape[:2]
-        guide_size = int(min(h, w) * self.ratio)
+        guide_size = int(min(h, w) * ratio)
         
         cx, cy = w // 2, h // 2
         
@@ -32,12 +46,13 @@ class FaceGuide:
 
     def validate(self, face: FaceBox, frame_shape: Tuple[int, int]) -> Tuple[str, bool]:
         """
-        Check if the face is correctly positioned within the guide box.
+        Check if the face is correctly positioned within the logic guide box.
         Returns: (status_message, is_valid)
         """
         h, w = frame_shape[:2]
-        guide_box = self.get_guide_box(frame_shape)
-        guide_size = guide_box[2] - guide_box[0]
+        # Always validate against the smaller LOGIC box (40% frame)
+        logic_box = self.get_logic_guide_box(frame_shape)
+        guide_size = logic_box[2] - logic_box[0]
         
         x1, y1, x2, y2 = face.bbox
         face_w = x2 - x1

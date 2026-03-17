@@ -1,3 +1,4 @@
+import logging
 import numpy as np
 from typing import Optional, Dict
 from app.pipeline.face_pipeline import FacePipeline
@@ -7,7 +8,7 @@ from app.storage.employee_repo import EmployeeRepository
 from app.services.anti_spam import AntiSpamService
 from app.core.logger import get_logger
 
-logger = get_logger("CheckinService")
+logger = get_logger("CheckinService", console_level=logging.INFO)
 
 class CheckinService:
     def __init__(self, 
