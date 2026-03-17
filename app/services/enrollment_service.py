@@ -37,10 +37,14 @@ class EnrollmentService:
         # Alignment
         aligned_face = self.pipeline.aligner.align(frame, best_face.landmark)
         
-        # Liveness check (optional for now, but logged)
-        is_real, liveness_score = self.pipeline.liveness.is_real(aligned_face)
+        # Liveness check (Logged for audit, but not enforced due to multi-pose requirement)
+        is_real, liveness_score = self.pipeline.liveness.is_real(aligned_face, threshold=0.2)
         logger.info(f"Capture Pose: Liveness score: {liveness_score:.4f} (is_real={is_real})")
         
+        # if not is_real:
+        #     logger.warning(f"Capture Pose: Liveness check failed ({liveness_score:.4f}).")
+        #     return None
+            
         # Embedding
         embedding = self.pipeline.embedder.embed(aligned_face)
         

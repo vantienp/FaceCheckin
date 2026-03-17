@@ -18,6 +18,14 @@
 - [x] Update `POST /enroll` (finalize) to save all captured poses to FAISS and SQLite.
 - [x] Verify enrollment flow and multi-pose recognition accuracy.
 
+## Phase 2.5: Liveness & UX Optimization
+
+- [x] Re-enable Liveness Check in `CheckinService` (Enforced).
+- [x] Disable Liveness Check in `EnrollmentService` (Audit only, due to multi-pose).
+- [x] Set Liveness threshold to 0.2 for system stability testing.
+- [x] Implement horizontal mirroring in `CameraService` for better UX.
+- [x] Optimize console logging to show only critical info and business events.
+
 ## Phase 3: Cleanup & Optimization
 
 - [ ] Refactor `SCRFDDetector` to move decoding logic to `scrfd_decoder.py`.

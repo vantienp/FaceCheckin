@@ -40,10 +40,9 @@ class CheckinService:
             return None
             
         res = results[0]
-        # Soft liveness check for internal systems (0.3 instead of 0.5)
-        # if res.liveness_score < 0.3 or res.embedding is None:
-        if res.embedding is None: # auto pass
-            logger.debug(f"Check-in failed: Liveness={res.liveness_score:.4f}, Embedding={'set' if res.embedding is not None else 'None'}")
+        # Liveness check for internal systems (Threshold: 0.2)
+        if res.liveness_score < 0.2 or res.embedding is None:
+            logger.info(f"Check-in failed: Liveness={res.liveness_score:.4f}, Embedding={'set' if res.embedding is not None else 'None'}")
             return {"status": "FAILED", "reason": f"Liveness check failed ({res.liveness_score:.2f})"}
             
         # Match against FAISS
