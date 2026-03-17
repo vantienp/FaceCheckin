@@ -80,7 +80,7 @@
                         <button type="button" id="capture-btn">Capture Pose</button>
                     </div>
                     
-                    <button type="submit" id="start-enroll-btn">Start Enrollment</button>
+                    <button type="button" id="start-enroll-btn">Start Enrollment</button>
                     <button type="button" id="reset-enroll-btn" style="display: none; margin-top: 10px; background: #65676b;">Cancel</button>
                 </form>
                 <div id="enroll-msg"></div>
@@ -204,10 +204,15 @@
         const poseInstr = document.getElementById('pose-instruction');
 
         startBtn.onclick = (e) => {
+            e.preventDefault();
             if (!enrollmentMode) {
                 const empId = document.getElementById('employee_id').value;
                 const name = document.getElementById('full_name').value;
-                if (!empId || !name) return;
+                if (!empId || !name) {
+                    enrollMsg.innerText = "Please fill in Employee ID and Full Name.";
+                    enrollMsg.style.color = "#dc3545";
+                    return;
+                }
 
                 enrollmentMode = true;
                 currentStep = 0;

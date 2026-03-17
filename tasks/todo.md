@@ -27,3 +27,4 @@
 - 2026-03-16: Plan drafted in `docs/plans/2026-03-16-face-guide-and-multi-pose-enrollment.md`.
 - 2026-03-16: Initialized `tasks/todo.md` with new tasks.
 - 2026-03-16: Completed Phase 1 and Phase 2 implementation.
+- 2026-03-17: Fixed Enrollment UI refresh bug (page reload on form submission).
