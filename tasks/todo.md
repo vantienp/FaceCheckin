@@ -33,6 +33,44 @@
 
 ## Phase 4: Refactor repo to Backend - AI Services
 
+### Phase 4.1: Configuration Management (Pydantic Settings)
+
+- [ ] Create `app/core/config.py` using `pydantic_settings.BaseSettings`.
+- [ ] Migrate settings from `app/configs/setting.py` to `app/core/config.py`.
+- [ ] Update `app/services/checkin_service.py` and other files to use the new config system.
+
+### Phase 4.2: Define Data Schemas (Pydantic Models)
+
+- [ ] Create `app/api/schemas.py`.
+- [ ] Define request/response models for Checkin (e.g., `CheckinRequest` with image base64/multipart, `CheckinResponse`).
+- [ ] Define request/response models for Enrollment (e.g., `EnrollmentBatchRequest` for 5 images).
+- [ ] Define common models like `DetectionResponse`.
+
+### Phase 4.3: Decouple UI/Camera from `app/main.py`
+
+- [ ] Remove `CameraService`, Jinja2Templates, and `gen_frames` from `app/main.py`.
+- [ ] Clean up `app/main.py` to initialize a pure FastAPI application.
+- [ ] Move old UI components to a separate directory (e.g., `src/demo_ui/`) to keep AI-BE clean.
+
+### Phase 4.4: Core API Endpoints & Dependency Injection
+
+- [ ] Create `app/api/deps.py` for FastAPI dependency injection (providing `FacePipeline`, `FaissDB`, `SQLiteDB`).
+- [ ] Create `app/api/v1/endpoints/checkin.py` with `POST /api/v1/checkin/process`.
+- [ ] Create `app/api/v1/endpoints/enrollment.py`.
+- [ ] Create `app/api/v1/api_router.py` to aggregate endpoints.
+- [ ] Include the API router in `app/main.py`.
+
+### Phase 4.5: Refactor Enrollment Flow (Stateless)
+
+- [ ] Update `app/services/enrollment_service.py` to process a batch of 5 images at once.
+- [ ] Remove in-memory state (`_temp_enrollments`) from backend.
+- [ ] Update `app/api/v1/endpoints/enrollment.py` to implement `POST /api/v1/enroll/batch`.
+
+### Phase 4.6: Update Unit Tests
+
+- [ ] Refactor existing tests (`test_ai.py`, `test_pipeline.py`) to align with new project structure and class initializations.
+- [ ] Add new API tests using `fastapi.testclient.TestClient`.
+
 ## Phase 5: Code Review & Quality Control
 
 - [ ] Final verification of the whole system.
