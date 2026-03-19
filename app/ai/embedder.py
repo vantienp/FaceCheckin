@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 from app.core.onnx_model import OnnxModel
 from app.core.logger import get_logger
-from app.configs.setting import settings
+from app.core.config import settings
 
 logger = get_logger("FaceEmbedder")
 
@@ -13,9 +13,9 @@ class FaceEmbedder:
     """
     def __init__(self, model_path: str = None):
         if model_path is None:
-            model_path = settings.get("models", "embedder")
+            model_path = settings.models.embedder
             
-        self.model = OnnxModel(model_path)
+        self.model = OnnxModel(model_path, num_threads=settings.runtime.num_threads)
         self.input_size = (112, 112) # Based on MobileFaceNet spec
 
     def preprocess(self, aligned_face: np.ndarray) -> np.ndarray:

@@ -1,7 +1,7 @@
 from typing import Optional, Tuple
 import numpy as np
 from app.recognition.faiss_db import FaissDB
-from app.configs.setting import settings
+from app.core.config import settings
 from app.core.logger import get_logger
 
 logger = get_logger("Matcher")
@@ -13,7 +13,7 @@ class Matcher:
     """
     def __init__(self, db: Optional[FaissDB] = None):
         self.db = db if db is not None else FaissDB()
-        self.threshold = settings.get("recognition", "similarity_threshold", default=0.75)
+        self.threshold = settings.recognition.similarity_threshold
         logger.info(f"Matcher initialized with threshold: {self.threshold}")
 
     def match(self, embedding: np.ndarray) -> Tuple[Optional[str], float]:

@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 from app.storage.checkin_repo import CheckinRepository
-from app.configs.setting import settings
+from app.core.config import settings
 from app.core.logger import get_logger
 
 logger = get_logger("AntiSpamService")
@@ -8,7 +8,7 @@ logger = get_logger("AntiSpamService")
 class AntiSpamService:
     def __init__(self, checkin_repo: CheckinRepository):
         self.repo = checkin_repo
-        self.interval = settings.get("checkin", "anti_spam_seconds", default=60)
+        self.interval = settings.checkin.anti_spam_seconds
 
     def is_spam(self, employee_id: str) -> bool:
         """

@@ -7,6 +7,7 @@ from app.storage.checkin_repo import CheckinRepository
 from app.storage.employee_repo import EmployeeRepository
 from app.services.anti_spam import AntiSpamService
 from app.core.logger import get_logger
+from app.core.config import settings
 
 logger = get_logger("CheckinService", console_level=logging.INFO)
 
@@ -40,8 +41,8 @@ class CheckinService:
             return None
             
         res = results[0]
-        # Liveness check for internal systems (Threshold: 0.2)
-        if res.liveness_score < 0.2 or res.embedding is None:
+        # Liveness check for internal systems (Threshold from config)
+        if res.liveness_score < settings.checkin.liveness_threshold or res.embedding is None:
             logger.info(f"Check-in failed: Liveness={res.liveness_score:.4f}, Embedding={'set' if res.embedding is not None else 'None'}")
             return {"status": "FAILED", "reason": f"Liveness check failed ({res.liveness_score:.2f})"}
             

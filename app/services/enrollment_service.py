@@ -1,5 +1,5 @@
 import numpy as np
-from typing import List, Optional, Dict
+from typing import List, Optional
 from app.pipeline.face_pipeline import FacePipeline
 from app.recognition.matcher import Matcher
 from app.storage.employee_repo import EmployeeRepository
@@ -13,14 +13,11 @@ class EnrollmentService:
         self.pipeline = pipeline
         self.matcher = matcher
         self.employee_repo = employee_repo
-        
-        # Temporary storage for multi-pose enrollment (in-memory)
-        # key: employee_id, value: list of embeddings
-        self._temp_enrollments: Dict[str, List[np.ndarray]] = {}
 
     def capture_pose(self, frame: np.ndarray) -> Optional[np.ndarray]:
         """
         Process a single frame to extract an embedding for enrollment.
+        Used by the API to process individual images in a batch.
         """
         faces = self.pipeline.detector.detect(frame)
         best_face = select_largest_face(faces)
@@ -41,37 +38,34 @@ class EnrollmentService:
         is_real, liveness_score = self.pipeline.liveness.is_real(aligned_face, threshold=0.2)
         logger.info(f"Capture Pose: Liveness score: {liveness_score:.4f} (is_real={is_real})")
         
-        # if not is_real:
-        #     logger.warning(f"Capture Pose: Liveness check failed ({liveness_score:.4f}).")
-        #     return None
-            
         # Embedding
         embedding = self.pipeline.embedder.embed(aligned_face)
         
-        # Normalize
+        # Normalize (redundant as embed() already normalizes, but good for safety)
         embedding = embedding / np.linalg.norm(embedding)
         
         return embedding
 
     def enroll(self, employee_id: str, name: str, embeddings: List[np.ndarray], department: str = None) -> bool:
         """
-        Enroll a new employee with 5 poses (embeddings).
+        Enroll a new employee with a list of poses (embeddings).
+        This method is stateless; it doesn't store anything in RAM.
         """
         if len(embeddings) < 1:
             logger.error(f"Enrollment failed for {employee_id}: No embeddings provided.")
             return False
             
-        # 1. Add employee metadata to SQLite
+        # 1. Add/Update employee metadata in SQLite
         if not self.employee_repo.add_employee(employee_id, name, department):
-            # Check if employee already exists (update name if needed, or just fail)
+            # Check if employee already exists
             existing = self.employee_repo.get_employee(employee_id)
             if not existing:
                 logger.error(f"Enrollment failed for {employee_id}: Failed to save to database.")
                 return False
             else:
-                logger.info(f"Employee {employee_id} already exists in SQLite. Updating embeddings.")
+                logger.info(f"Employee {employee_id} already exists. Proceeding with embedding updates.")
             
-        # 2. Add all 5 embeddings to FAISS
+        # 2. Add all embeddings to FAISS (Matcher handles this)
         for i, emb in enumerate(embeddings):
             self.matcher.add_employee(employee_id, emb)
             

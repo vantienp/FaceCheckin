@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 from app.core.onnx_model import OnnxModel
 from app.core.logger import get_logger
-from app.configs.setting import settings
+from app.core.config import settings
 
 logger = get_logger("LivenessCheck")
 
@@ -13,9 +13,9 @@ class LivenessCheck:
     """
     def __init__(self, model_path: str = None):
         if model_path is None:
-            model_path = settings.get("models", "liveness")
+            model_path = settings.models.liveness
             
-        self.model = OnnxModel(model_path)
+        self.model = OnnxModel(model_path, num_threads=settings.runtime.num_threads)
         self.input_size = (80, 80) # Based on MiniFASNetV2 spec
 
     def preprocess(self, face_img: np.ndarray) -> np.ndarray:

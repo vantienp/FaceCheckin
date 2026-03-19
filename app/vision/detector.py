@@ -4,7 +4,7 @@ from typing import List, Tuple, Dict
 from app.core.onnx_model import OnnxModel
 from app.core.types import FaceBox, DetectionResult
 from app.core.logger import get_logger
-from app.configs.setting import settings
+from app.core.config import settings
 from app.vision.scrfd_decoder import SCRFDDecoder
 
 logger = get_logger("SCRFDDetector")
@@ -17,9 +17,9 @@ class SCRFDDetector:
     """
     def __init__(self, model_path: str = None, conf_thresh: float = 0.5, nms_thresh: float = 0.4):
         if model_path is None:
-            model_path = settings.get("models", "detector")
+            model_path = settings.models.detector
             
-        self.model = OnnxModel(model_path)
+        self.model = OnnxModel(model_path, num_threads=settings.runtime.num_threads)
         self.conf_thresh = conf_thresh
         self.nms_thresh = nms_thresh
         

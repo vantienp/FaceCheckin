@@ -41,13 +41,20 @@ def test_business_flow():
         # 1. Test Enrollment
         print("\n--- Phase 1: Enrollment ---")
         print("Capturing 5 frames for enrollment...")
-        frames = []
-        for _ in range(5):
+        embeddings = []
+        for i in range(5):
             f = camera.read()
-            if f is not None: frames.append(f)
+            if f is not None:
+                emb = enroll_service.capture_pose(f)
+                if emb is not None:
+                    embeddings.append(emb)
             time.sleep(0.3)
             
-        success = enroll_service.enroll("EMP_TEST", "Test User", frames, "AI Dept")
+        if len(embeddings) < 1:
+            print("Enrollment: FAILED (No embeddings captured)")
+            return
+            
+        success = enroll_service.enroll("EMP_TEST", "Test User", embeddings, "AI Dept")
         if not success:
             print("Enrollment: FAILED")
             return

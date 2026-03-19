@@ -1,6 +1,6 @@
 from typing import Tuple, Dict, Optional
 import numpy as np
-from app.configs.setting import settings
+from app.core.config import settings
 from app.core.types import FaceBox
 
 class FaceGuide:
@@ -10,12 +10,12 @@ class FaceGuide:
     """
     def __init__(self):
         # Separate ratio for UI (visual) vs Validation (logic)
-        self.visual_ratio = settings.get("face_guide", "visual_ratio", default=0.55)
-        self.logic_ratio = settings.get("face_guide", "logic_ratio", default=0.4)
+        self.visual_ratio = settings.face_guide.visual_ratio
+        self.logic_ratio = settings.face_guide.logic_ratio
         
-        self.size_min = settings.get("face_guide", "size_min", default=0.7)
-        self.size_max = settings.get("face_guide", "size_max", default=1.2)
-        self.center_offset = settings.get("face_guide", "center_offset", default=0.3)
+        self.size_min = settings.face_guide.size_min
+        self.size_max = settings.face_guide.size_max
+        self.center_offset = settings.face_guide.center_offset
 
     def get_visual_guide_box(self, frame_shape: Tuple[int, int]) -> Tuple[int, int, int, int]:
         """

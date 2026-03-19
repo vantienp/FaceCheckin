@@ -4,7 +4,7 @@ import numpy as np
 import pickle
 from typing import List, Tuple, Optional
 from app.core.logger import get_logger
-from app.configs.setting import settings
+from app.core.config import settings
 
 logger = get_logger("FaissDB")
 
@@ -13,9 +13,9 @@ class FaissDB:
     Wrapper for FAISS vector index with Employee ID mapping.
     Uses IndexFlatIP for Cosine Similarity (requires normalized embeddings).
     """
-    def __init__(self, index_path: str = "data/faiss.index", id_map_path: str = "data/id_map.pkl"):
-        self.index_path = index_path
-        self.id_map_path = id_map_path
+    def __init__(self, index_path: str = None, id_map_path: str = None):
+        self.index_path = index_path if index_path is not None else settings.storage.faiss_index
+        self.id_map_path = id_map_path if id_map_path is not None else settings.storage.id_map_path
         self.dimension = 512 # ArcFace/MobileFaceNet standard
         
         # Mapping: FAISS sequential index -> Employee ID (str/int)

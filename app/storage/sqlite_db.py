@@ -1,7 +1,7 @@
 import sqlite3
 import os
 from app.core.logger import logger
-from app.configs.setting import settings
+from app.core.config import settings
 
 class SQLiteDB:
     def __init__(self, db_path: str = None):

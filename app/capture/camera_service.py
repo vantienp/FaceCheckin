@@ -5,7 +5,7 @@ import time
 from typing import Optional, Tuple
 import numpy as np
 
-from app.configs.setting import settings
+from app.core.config import settings
 from app.capture.frame_buffer import FrameBuffer
 from app.core.logger import get_logger
 
@@ -18,9 +18,9 @@ class CameraService:
     """
     def __init__(self, camera_id: int = 0, buffer_size: int = 3):
         self.camera_id = camera_id
-        self.width = settings.get("camera", "width", default=1280)
-        self.height = settings.get("camera", "height", default=720)
-        self.flip_horizontal = settings.get("camera", "flip_horizontal", default=False)
+        self.width = settings.camera.width
+        self.height = settings.camera.height
+        self.flip_horizontal = settings.camera.flip_horizontal
         
         self.cap: Optional[cv2.VideoCapture] = None
         self.buffer = FrameBuffer(max_size=buffer_size)
