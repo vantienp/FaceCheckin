@@ -29,31 +29,29 @@ def draw_corner_rect(frame, bbox, color=(0, 255, 0), thickness=2, line_length=20
 def draw_face_guide(frame: np.ndarray, guide_box: Tuple[int, int, int, int], is_valid: bool = False):
     """
     Draw a dimmed overlay on the outer region and a square guide box in the center.
+    Optimized using NumPy slicing for better performance.
     """
     h, w = frame.shape[:2]
     x1, y1, x2, y2 = guide_box
     
-    # 1. Dim the outer region (using a mask)
-    mask = np.zeros((h, w), dtype=np.uint8)
-    cv2.rectangle(mask, (x1, y1), (x2, y2), 255, -1)
+    # Dim the outer regions using NumPy slicing (avoid frame.copy() and bitwise ops)
+    # Top region
+    if y1 > 0:
+        frame[0:y1, :] = (frame[0:y1, :] * 0.4).astype(np.uint8)
+    # Bottom region
+    if y2 < h:
+        frame[y2:h, :] = (frame[y2:h, :] * 0.4).astype(np.uint8)
+    # Left region (middle height)
+    if x1 > 0:
+        frame[y1:y2, 0:x1] = (frame[y1:y2, 0:x1] * 0.4).astype(np.uint8)
+    # Right region (middle height)
+    if x2 < w:
+        frame[y1:y2, x2:w] = (frame[y1:y2, x2:w] * 0.4).astype(np.uint8)
     
-    # Overlay for dimming (black with alpha)
-    overlay = frame.copy()
-    overlay = (overlay * 0.4).astype(np.uint8) # Darken entire frame
-    
-    # Combine original frame (inside guide) and darkened overlay (outside guide)
-    mask_inv = cv2.bitwise_not(mask)
-    frame_inside = cv2.bitwise_and(frame, frame, mask=mask)
-    frame_outside = cv2.bitwise_and(overlay, overlay, mask=mask_inv)
-    
-    final_frame = cv2.add(frame_inside, frame_outside)
-    
-    # 2. Draw the guide box boundary (thin blue/cyan if adjusting, green if OK)
+    # 2. Draw the guide box boundary
     color = (0, 255, 0) if is_valid else (255, 255, 0) # Cyan if not OK, Green if OK
-    cv2.rectangle(final_frame, (x1, y1), (x2, y2), color, 1)
+    cv2.rectangle(frame, (x1, y1), (x2, y2), color, 1)
     
-    # Update the frame in-place
-    np.copyto(frame, final_frame)
     return frame
 
 def draw_feedback(frame: np.ndarray, message: str, color: Tuple[int, int, int] = (0, 255, 255)):

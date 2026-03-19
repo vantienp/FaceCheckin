@@ -28,8 +28,13 @@
 
 ## Phase 3: Cleanup & Optimization
 
-- [ ] Refactor `SCRFDDetector` to move decoding logic to `scrfd_decoder.py`.
-- [ ] Optimize overlay drawing using NumPy slicing for better FPS.
+- [x] Refactor `SCRFDDetector` to move decoding logic to `scrfd_decoder.py`.
+- [x] Optimize overlay drawing using NumPy slicing for better FPS.
+
+## Phase 4: Refactor repo to Backend - AI Services
+
+## Phase 5: Code Review & Quality Control
+
 - [ ] Final verification of the whole system.
 
 ---

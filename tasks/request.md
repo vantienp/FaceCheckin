@@ -1,4 +1,4 @@
-okay, rất tốt, phần enrollment
+okay, review code của toàn bộ dự án và viết một report vào
 
 ---
 
