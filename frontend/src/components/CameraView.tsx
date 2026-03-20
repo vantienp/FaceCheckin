@@ -31,8 +31,36 @@ const CameraView = forwardRef<CameraViewRef, CameraViewProps>(({ onCapture, isPr
   const capture = useCallback(() => {
     const imageSrc = webcamRef.current?.getScreenshot();
     if (imageSrc) {
-      const file = dataURLtoFile(imageSrc, `capture_${Date.now()}.jpg`);
-      onCapture(file);
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // Target size for crop
+        const targetWidth = 640;
+        const targetHeight = 640;
+
+        canvas.width = targetWidth;
+        canvas.height = targetHeight;
+
+        // Calculate crop offsets to crop from the center
+        const sx = (img.width - targetWidth) / 2;
+        const sy = (img.height - targetHeight) / 2;
+
+        // Draw the cropped area onto the canvas
+        ctx.drawImage(
+          img,
+          sx, sy, targetWidth, targetHeight,
+          0, 0, targetWidth, targetHeight
+        );
+
+        // Export with 85% JPEG quality
+        const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+        const file = dataURLtoFile(croppedDataUrl, `capture_${Date.now()}.jpg`);
+        onCapture(file);
+      };
+      img.src = imageSrc;
     }
   }, [webcamRef, onCapture]);
 
