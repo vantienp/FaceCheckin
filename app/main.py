@@ -10,7 +10,6 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.core.logger import get_logger
 from app.api.v1.api_router import api_router
-from app.api.deps import get_http_client
 
 logger = get_logger("AI-BE")
 
@@ -21,9 +20,6 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown logic
     logger.info("AI Backend Service shutting down...")
-    http_client = get_http_client()
-    await http_client.aclose()
-    logger.info("HTTP Client closed.")
 
 app = FastAPI(
     title="Internal Face Checkin AI-BE",

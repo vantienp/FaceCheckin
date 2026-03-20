@@ -1,12 +1,12 @@
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
 from typing import List, Optional
 
 class CheckinRequest(BaseModel):
     """
     Request model for check-in via image.
-    Supports image URL.
+    Supports Base64 encoded image string.
     """
-    image_url: str = Field(..., description="URL of the image (e.g. Azure Blob URL)")
+    image_base64: str = Field(..., description="Base64 encoded image string")
 
 class CheckinResponse(BaseModel):
     """
@@ -21,16 +21,16 @@ class CheckinResponse(BaseModel):
 class EnrollmentBatchRequest(BaseModel):
     """
     Request model for batch enrollment (one-shot).
-    Requires exactly 5 images representing different poses via image URLs.
+    Requires exactly 5 images representing different poses via Base64 strings.
     """
     employee_id: str = Field(..., description="Unique employee identifier")
     name: str = Field(..., description="Full name of the employee")
     department: Optional[str] = None
-    images_urls: List[str] = Field(
+    images_base64: List[str] = Field(
         ...,
         min_length=5,
         max_length=5,
-        description="Array of 5 image URLs"
+        description="Array of 5 Base64 encoded image strings"
     )
 
 class EnrollmentResponse(BaseModel):

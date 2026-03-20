@@ -1,11 +1,8 @@
-import cv2
-import numpy as np
-import httpx
-from fastapi import APIRouter, Depends, HTTPException, File, UploadFile
+from fastapi import APIRouter, Depends
 from app.api.schemas import CheckinRequest, CheckinResponse
-from app.api.deps import get_checkin_service, get_http_client
+from app.api.deps import get_checkin_service
 from app.services.checkin_service import CheckinService
-from app.utils.network_ops import download_image_async
+from app.utils.image_ops import base64_to_cv2
 from app.core.logger import get_logger
 
 router = APIRouter()
@@ -14,19 +11,18 @@ logger = get_logger("CheckinAPI")
 @router.post("/process", response_model=CheckinResponse)
 async def process_checkin(
     request: CheckinRequest,
-    service: CheckinService = Depends(get_checkin_service),
-    http_client: httpx.AsyncClient = Depends(get_http_client)
+    service: CheckinService = Depends(get_checkin_service)
 ):
     """
-    Process face check-in from an image URL.
+    Process face check-in from a Base64 image string.
     """
-    logger.info(f"Processing check-in request via URL: {request.image_url}")
+    logger.info("Processing check-in request via Base64")
     
-    # 1. Download image
-    frame = await download_image_async(request.image_url, http_client)
+    # 1. Decode Base64 image
+    frame = base64_to_cv2(request.image_base64)
     if frame is None:
-        return CheckinResponse(status="FAILED", reason="Failed to download image from URL")
-    
+        return CheckinResponse(status="FAILED", reason="Invalid Base64 image data")
+            
     # 2. Process check-in
     try:
         result = service.process_frame(frame)
@@ -37,33 +33,3 @@ async def process_checkin(
     except Exception as e:
         logger.error(f"Check-in processing error: {e}")
         return CheckinResponse(status="FAILED", reason="Internal processing error")
-
-@router.post("/process-file", response_model=CheckinResponse)
-async def process_checkin_file(
-    file: UploadFile = File(...),
-    service: CheckinService = Depends(get_checkin_service)
-):
-    """
-    Process face check-in from a multipart uploaded file.
-    """
-    logger.info(f"Processing check-in request via file: {file.filename}")
-    
-    try:
-        # 1. Read and decode image
-        contents = await file.read()
-        nparr = np.frombuffer(contents, np.uint8)
-        frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
-        
-        if frame is None:
-            return CheckinResponse(status="FAILED", reason="Invalid image file")
-            
-        # 2. Process check-in
-        result = service.process_frame(frame)
-        if not result:
-            return CheckinResponse(status="FAILED", reason="No face detected")
-            
-        return CheckinResponse(**result)
-    except Exception as e:
-        logger.error(f"Check-in file processing error: {e}")
-        return CheckinResponse(status="FAILED", reason=f"Internal processing error: {str(e)}")
-

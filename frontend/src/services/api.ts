@@ -6,14 +6,23 @@ const apiClient = axios.create({
   baseURL: API_BASE_URL,
 });
 
+/**
+ * Utility to convert a File object to a Base64 string
+ */
+const fileToBase64 = (file: File): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = error => reject(error);
+  });
+};
+
 export const checkinService = {
   processFile: async (file: File) => {
-    const formData = new FormData();
-    formData.append('file', file);
-    const response = await apiClient.post('/checkin/process-file', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+    const base64 = await fileToBase64(file);
+    const response = await apiClient.post('/checkin/process', {
+      image_base64: base64,
     });
     return response.data;
   },
@@ -21,19 +30,12 @@ export const checkinService = {
 
 export const enrollmentService = {
   batchFile: async (employeeId: string, name: string, files: File[], department?: string) => {
-    const formData = new FormData();
-    formData.append('employee_id', employeeId);
-    formData.append('name', name);
-    if (department) {
-      formData.append('department', department);
-    }
-    files.forEach((file) => {
-      formData.append('files', file);
-    });
-    const response = await apiClient.post('/enroll/batch-file', formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
+    const base64Files = await Promise.all(files.map(f => fileToBase64(f)));
+    const response = await apiClient.post('/enroll/batch', {
+      employee_id: employeeId,
+      name: name,
+      department: department,
+      images_base64: base64Files,
     });
     return response.data;
   },

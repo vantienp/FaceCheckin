@@ -1,6 +1,23 @@
 import cv2
 import numpy as np
-from typing import Tuple
+import base64
+from typing import Tuple, Optional
+
+def base64_to_cv2(b64_string: str) -> Optional[np.ndarray]:
+    """
+    Convert a Base64 encoded image string to an OpenCV image (NumPy array).
+    Supports strings with or without 'data:image/...;base64,' prefix.
+    """
+    try:
+        if "," in b64_string:
+            b64_string = b64_string.split(",")[1]
+            
+        img_data = base64.b64decode(b64_string)
+        nparr = np.frombuffer(img_data, np.uint8)
+        frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+        return frame
+    except Exception:
+        return None
 
 def draw_corner_rect(frame, bbox, color=(0, 255, 0), thickness=2, line_length=20):
     """
