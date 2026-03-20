@@ -440,32 +440,32 @@ pyrightconfig.json
 # End of https://www.toptal.com/developers/gitignore/api/pydev,python,visualstudiocode,jupyternotebooks,pycharm,pycharm+iml,pycharm+all
 
 # Custom
-data/*.db
-data/*.index
-data/*.pkl
-data/test_*.db
-data/test_*.index
-data/test_*.pkl
-data/debug/*
-!data/debug/.gitkeep
+# data/*.db
+# data/*.index
+# data/*.pkl
+# data/test_*.db
+# data/test_*.index
+# data/test_*.pkl
+# data/debug/*
+# !data/debug/.gitkeep
 
-# Logs
-# data/logs/*.log
-# *.log
+# # Logs
+# # data/logs/*.log
+# # *.log
 
-docs/plans/
+# docs/plans/
 
-# models/image/
+# # models/image/
 
-GEMINI.md
-Agent.md
+# GEMINI.md
+# Agent.md
 
-tasks/
+# tasks/
 
-src/
+# src/
 
-scripts/
+# scripts/
 
-skills/
+# skills/
 
-docs/setupclaude.md
+# docs/setupclaude.md
