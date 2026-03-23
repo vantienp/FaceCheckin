@@ -15,9 +15,13 @@ class SCRFDDetector:
     Supports multi-scale detection (strides 8, 16, 32) with 5-point landmarks.
     Uses SCRFDDecoder for mathematical decoding.
     """
-    def __init__(self, model_path: str = None, conf_thresh: float = 0.5, nms_thresh: float = 0.4):
+    def __init__(self, model_path: str = None, conf_thresh: float = None, nms_thresh: float = None):
         if model_path is None:
             model_path = settings.models.detector
+        if conf_thresh is None:
+            conf_thresh = settings.detection.conf_threshold
+        if nms_thresh is None:
+            nms_thresh = settings.detection.nms_threshold
             
         self.model = OnnxModel(model_path, num_threads=settings.runtime.num_threads)
         self.conf_thresh = conf_thresh

@@ -3,8 +3,24 @@ camera:
   height: 720
   flip_horizontal: true
 
+models:
+  detector: "models/scrfd_500m_bnkps.onnx"
+  liveness: "models/MiniFASNetV2.onnx"
+  embedder: "models/w600k_mbf.onnx"
+
+detection:
+  conf_threshold: 0.5
+  nms_threshold: 0.4
+
+recognition:
+  similarity_threshold: 0.75
+
+liveness:
+  threshold: 0.2
+
 checkin:
   anti_spam_seconds: 15
+  timezone_offset: 7 # UTC+7 for Vietnam (used for logging)
 
 face_guide:
   visual_ratio: 0.50 # 55% of frame (for UI display)

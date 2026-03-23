@@ -28,12 +28,15 @@ class LivenessCheck:
         blob = cv2.dnn.blobFromImage(img, 1.0, self.input_size, (0, 0, 0), swapRB=True)
         return blob
 
-    def is_real(self, face_img: np.ndarray, threshold: float = 0.2) -> tuple[bool, float]:
+    def is_real(self, face_img: np.ndarray, threshold: float = None) -> tuple[bool, float]:
         """
         Predict if the face is real.
         :param face_img: Aligned face image
+        :param threshold: Override default threshold from settings.
         :return: (is_real, real_score)
         """
+        if threshold is None:
+            threshold = settings.liveness.threshold
         blob = self.preprocess(face_img)
         outputs = self.model.forward(blob)
         

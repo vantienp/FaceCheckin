@@ -5,16 +5,18 @@ import {
   ShieldCheck, 
   UserCircle2,
   Zap,
-  Activity
+  Activity,
+  AlertTriangle
 } from 'lucide-react';
 
 interface CheckinResult {
   status: string;
   employee_id?: string;
   name?: string;
-  confidence?: number;
+  score?: number;
   is_live?: boolean;
   reason?: string;
+  timestamp?: string;
 }
 
 interface ResultPanelProps {
@@ -61,7 +63,7 @@ export default function ResultPanel({ result, loading, history }: ResultPanelPro
                <div className="grid grid-cols-2 gap-3 w-full">
                   <div className="bg-white p-3 rounded-2xl shadow-sm border border-emerald-100">
                      <p className="text-[9px] text-slate-400 font-black uppercase tracking-widest mb-1 leading-none">Score</p>
-                     <p className="text-lg font-black text-emerald-600">{(result.confidence! * 100).toFixed(0)}%</p>
+                     <p className="text-lg font-black text-emerald-600">{result.score ? (result.score * 100).toFixed(0) + '%' : 'N/A'}</p>
                   </div>
                   <div className="bg-white p-3 rounded-2xl shadow-sm border border-emerald-100">
                      <p className="text-[9px] text-slate-400 font-black uppercase tracking-widest mb-1 leading-none">Liveness</p>
@@ -71,7 +73,19 @@ export default function ResultPanel({ result, loading, history }: ResultPanelPro
             </div>
          )}
 
-         {result && result.status !== 'SUCCESS' && (
+         {result && result.status === 'SPAM' && (
+            <div className="animate-in shake duration-500 flex flex-col items-center text-center">
+               <div className="bg-amber-500 p-3 rounded-2xl shadow-xl shadow-amber-200 mb-4">
+                  <AlertTriangle size={28} className="text-white" />
+               </div>
+               <h3 className="text-xl font-black tracking-tight text-amber-600 uppercase mb-2">Cảnh báo Spam</h3>
+               <p className="text-amber-600 text-xs font-bold leading-relaxed bg-amber-50 p-4 rounded-2xl border border-amber-100 w-full">
+                  {result.reason || 'Thao tác quá nhanh, vui lòng thử lại sau giây lát.'}
+               </p>
+            </div>
+         )}
+
+         {result && result.status !== 'SUCCESS' && result.status !== 'SPAM' && (
             <div className="animate-in shake duration-500 flex flex-col items-center text-center">
                <div className="bg-rose-500 p-3 rounded-2xl shadow-xl shadow-rose-200 mb-4">
                   <XCircle size={28} className="text-white" />
@@ -108,10 +122,15 @@ export default function ResultPanel({ result, loading, history }: ResultPanelPro
                    </div>
                    <div className="flex-1 overflow-hidden">
                       <p className="font-black text-sm text-slate-800 truncate leading-none mb-1 uppercase tracking-tight">{item.name}</p>
-                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate">{new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} • ID: {item.employee_id}</p>
+                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate">
+                         {item.timestamp 
+                            ? new Date(item.timestamp.replace(' ', 'T') + 'Z').toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) 
+                            : new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} 
+                         • ID: {item.employee_id}
+                      </p>
                    </div>
                    <div className="bg-emerald-50 text-emerald-600 text-[10px] font-black px-2 py-1 rounded-lg border border-emerald-100">
-                      {(item.confidence! * 100).toFixed(0)}%
+                      {item.score ? (item.score * 100).toFixed(0) + '%' : 'N/A'}
                    </div>
                 </div>
               ))

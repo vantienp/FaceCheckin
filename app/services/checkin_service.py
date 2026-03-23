@@ -42,7 +42,7 @@ class CheckinService:
             
         res = results[0]
         # Liveness check for internal systems (Threshold from config)
-        if res.liveness_score < settings.checkin.liveness_threshold or res.embedding is None:
+        if res.liveness_score < settings.liveness.threshold or res.embedding is None:
             logger.info(f"Check-in failed: Liveness={res.liveness_score:.4f}, Embedding={'set' if res.embedding is not None else 'None'}")
             return {"status": "FAILED", "reason": f"Liveness check failed ({res.liveness_score:.2f})"}
             
@@ -52,7 +52,11 @@ class CheckinService:
         if employee_id:
             # Check Anti-Spam
             if self.anti_spam.is_spam(employee_id):
-                return {"status": "SPAM", "employee_id": employee_id}
+                return {
+                    "status": "SPAM", 
+                    "employee_id": employee_id,
+                    "reason": "Thao tác quá nhanh, vui lòng thử lại sau giây lát."
+                }
             
             # Log to SQLite
             self.checkin_repo.log_checkin(employee_id, score, "SUCCESS")

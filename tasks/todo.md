@@ -121,3 +121,6 @@ log lỗi hiện tại:
 - UI không hiển thị score khi check-in thành công đang hiển thị là NaN%, cần hiển
 - Cần log ra khi thực hiện check-in/enrollment để test thay vì chỉ log API trong terminal
 - Cần có tab setting thật để xem các log có thể đc get lên UI, lịch sử check-in thành công hay thất bại.
+
+-> cần một tab hiển thị log history đầy đủ hiển thị cả check-in, enrollment, spam, failed, đầy đủ các phần score giống như log hệ thống nếu được.
+-> cho phép view database, sửa, xoá user (sửa thì sửa thông tin trong database, nếu xoá thì cần xoá trong vector database)
