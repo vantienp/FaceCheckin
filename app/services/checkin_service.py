@@ -8,6 +8,8 @@ from app.storage.employee_repo import EmployeeRepository
 from app.services.anti_spam import AntiSpamService
 from app.core.logger import get_logger
 from app.core.config import settings
+from app.api.schemas import CheckinResponse
+from app.core.types import CheckinStatus
 
 logger = get_logger("CheckinService", console_level=logging.INFO)
 
@@ -24,7 +26,7 @@ class CheckinService:
         self.employee_repo = employee_repo
         self.anti_spam = anti_spam
 
-    def process_frame(self, frame: np.ndarray, detection_result: Optional[Dict] = None) -> Optional[Dict]:
+    def process_frame(self, frame: np.ndarray, detection_result: Optional[Dict] = None) -> Optional[CheckinResponse]:
         """
         Process a single frame for check-in.
         :param frame: The image frame.
@@ -42,32 +44,77 @@ class CheckinService:
             
         res = results[0]
         # Liveness check for internal systems (Threshold from config)
-        if res.liveness_score < settings.liveness.threshold or res.embedding is None:
-            logger.info(f"Check-in failed: Liveness={res.liveness_score:.4f}, Embedding={'set' if res.embedding is not None else 'None'}")
-            return {"status": "FAILED", "reason": f"Liveness check failed ({res.liveness_score:.2f})"}
+        if res.liveness_score < settings.liveness.threshold:
+            logger.info(f"Check-in failed: Liveness={res.liveness_score:.4f}")
+            self.checkin_repo.log_checkin(
+                employee_id="UNKNOWN", 
+                score=0.0, 
+                status="FAILED", 
+                type="checkin", 
+                liveness_score=res.liveness_score,
+                reason="spoof"
+            )
+            return CheckinResponse(
+                status=CheckinStatus.FAILED, 
+                liveness_score=res.liveness_score,
+                reason="spoof"
+            )
             
+        if res.embedding is None:
+            return CheckinResponse(status=CheckinStatus.FAILED, reason="no_face_features")
+
         # Match against FAISS
         employee_id, score = self.matcher.match(res.embedding)
         
         if employee_id:
             # Check Anti-Spam
             if self.anti_spam.is_spam(employee_id):
-                return {
-                    "status": "SPAM", 
-                    "employee_id": employee_id,
-                    "reason": "Thao tác quá nhanh, vui lòng thử lại sau giây lát."
-                }
+                self.checkin_repo.log_checkin(
+                    employee_id=employee_id, 
+                    score=score, 
+                    status="SPAM", 
+                    type="checkin", 
+                    liveness_score=res.liveness_score,
+                    reason="anti_spam"
+                )
+                return CheckinResponse(
+                    status=CheckinStatus.SPAM, 
+                    employee_id=employee_id,
+                    score=score,
+                    liveness_score=res.liveness_score,
+                    reason="Thao tác quá nhanh, vui lòng thử lại sau giây lát."
+                )
             
             # Log to SQLite
-            self.checkin_repo.log_checkin(employee_id, score, "SUCCESS")
+            self.checkin_repo.log_checkin(
+                employee_id=employee_id, 
+                score=score, 
+                status="SUCCESS", 
+                type="checkin", 
+                liveness_score=res.liveness_score
+            )
             
             # Get employee info
             emp_info = self.employee_repo.get_employee(employee_id)
-            return {
-                "status": "SUCCESS",
-                "employee_id": employee_id,
-                "name": emp_info["name"] if emp_info else "Unknown",
-                "score": score
-            }
+            return CheckinResponse(
+                status=CheckinStatus.SUCCESS,
+                employee_id=employee_id,
+                name=emp_info["name"] if emp_info else "Unknown",
+                score=score,
+                liveness_score=res.liveness_score
+            )
         else:
-            return {"status": "UNRECOGNIZED", "score": score}
+            self.checkin_repo.log_checkin(
+                employee_id="UNKNOWN", 
+                score=score, 
+                status="UNRECOGNIZED", 
+                type="checkin", 
+                liveness_score=res.liveness_score,
+                reason="low_score"
+            )
+            return CheckinResponse(
+                status=CheckinStatus.UNRECOGNIZED, 
+                score=score, 
+                liveness_score=res.liveness_score,
+                reason="low_score"
+            )

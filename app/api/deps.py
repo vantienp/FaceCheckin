@@ -1,4 +1,6 @@
-from typing import Generator
+import asyncio
+from fastapi import Security, HTTPException, status
+from fastapi.security import APIKeyHeader
 from app.storage.sqlite_db import SQLiteDB
 from app.storage.employee_repo import EmployeeRepository
 from app.storage.checkin_repo import CheckinRepository
@@ -8,11 +10,25 @@ from app.pipeline.face_pipeline import FacePipeline
 from app.services.anti_spam import AntiSpamService
 from app.services.checkin_service import CheckinService
 from app.services.enrollment_service import EnrollmentService
+from app.core.config import settings
+
+api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+def verify_api_key(api_key: str = Security(api_key_header)):
+    if api_key != settings.api_key:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or missing API Key"
+        )
+    return api_key
 
 # Singletons for heavy AI models/databases
 _db = SQLiteDB()
 _faiss_db = FaissDB()
 _pipeline = FacePipeline()
+
+# Semaphore to limit concurrent AI processing (e.g., 2 concurrent requests)
+_ai_semaphore = asyncio.Semaphore(2)
 
 def get_db() -> SQLiteDB:
     return _db
@@ -32,6 +48,9 @@ def get_matcher() -> Matcher:
 def get_pipeline() -> FacePipeline:
     return _pipeline
 
+def get_ai_semaphore() -> asyncio.Semaphore:
+    return _ai_semaphore
+
 def get_anti_spam() -> AntiSpamService:
     return AntiSpamService(get_checkin_repo())
 
@@ -48,5 +67,6 @@ def get_enrollment_service() -> EnrollmentService:
     return EnrollmentService(
         pipeline=get_pipeline(),
         matcher=get_matcher(),
-        employee_repo=get_employee_repo()
+        employee_repo=get_employee_repo(),
+        checkin_repo=get_checkin_repo()
     )

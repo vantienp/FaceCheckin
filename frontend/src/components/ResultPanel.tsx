@@ -14,6 +14,7 @@ interface CheckinResult {
   employee_id?: string;
   name?: string;
   score?: number;
+  liveness_score?: number;
   is_live?: boolean;
   reason?: string;
   timestamp?: string;
@@ -26,6 +27,11 @@ interface ResultPanelProps {
 }
 
 export default function ResultPanel({ result, loading, history }: ResultPanelProps) {
+  const formatScore = (score?: number) => {
+    if (score === undefined || score === null || isNaN(score)) return '---';
+    return (score * 100).toFixed(0) + '%';
+  };
+
   return (
     <div className="flex flex-col gap-6 h-full overflow-hidden">
       
@@ -63,11 +69,11 @@ export default function ResultPanel({ result, loading, history }: ResultPanelPro
                <div className="grid grid-cols-2 gap-3 w-full">
                   <div className="bg-white p-3 rounded-2xl shadow-sm border border-emerald-100">
                      <p className="text-[9px] text-slate-400 font-black uppercase tracking-widest mb-1 leading-none">Score</p>
-                     <p className="text-lg font-black text-emerald-600">{result.score ? (result.score * 100).toFixed(0) + '%' : 'N/A'}</p>
+                     <p className="text-lg font-black text-emerald-600">{formatScore(result.score)}</p>
                   </div>
                   <div className="bg-white p-3 rounded-2xl shadow-sm border border-emerald-100">
                      <p className="text-[9px] text-slate-400 font-black uppercase tracking-widest mb-1 leading-none">Liveness</p>
-                     <p className="text-lg font-black text-emerald-600 uppercase">REAL</p>
+                     <p className="text-lg font-black text-emerald-600">{formatScore(result.liveness_score)}</p>
                   </div>
                </div>
             </div>
@@ -116,22 +122,35 @@ export default function ResultPanel({ result, loading, history }: ResultPanelPro
               </div>
             ) : (
               history.map((item, idx) => (
-                <div key={idx} className="flex items-center gap-4 group cursor-default animate-in slide-in-from-right duration-500" style={{ animationDelay: `${idx * 75}ms` }}>
-                   <div className="w-10 h-10 rounded-2xl bg-slate-50 flex items-center justify-center border border-slate-100 group-hover:bg-blue-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-blue-100 transition-all duration-300 shrink-0">
-                      <UserCircle2 size={20} />
-                   </div>
-                   <div className="flex-1 overflow-hidden">
-                      <p className="font-black text-sm text-slate-800 truncate leading-none mb-1 uppercase tracking-tight">{item.name}</p>
-                      <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate">
-                         {item.timestamp 
-                            ? new Date(item.timestamp.replace(' ', 'T') + 'Z').toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) 
-                            : new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} 
-                         • ID: {item.employee_id}
-                      </p>
-                   </div>
-                   <div className="bg-emerald-50 text-emerald-600 text-[10px] font-black px-2 py-1 rounded-lg border border-emerald-100">
-                      {item.score ? (item.score * 100).toFixed(0) + '%' : 'N/A'}
-                   </div>
+                <div key={idx} className="flex flex-col gap-1 animate-in slide-in-from-right duration-500" style={{ animationDelay: `${idx * 75}ms` }}>
+                  <div className="flex items-center gap-4 group cursor-default">
+                    <div className={`w-10 h-10 rounded-2xl flex items-center justify-center border transition-all duration-300 shrink-0 ${
+                        item.status === 'SUCCESS' ? 'bg-slate-50 border-slate-100 group-hover:bg-blue-600 group-hover:text-white' : 
+                        item.status === 'SPAM' ? 'bg-amber-50 border-amber-100 group-hover:bg-amber-500 group-hover:text-white' : 
+                        'bg-rose-50 border-rose-100 group-hover:bg-rose-500 group-hover:text-white'
+                    }`}>
+                        <UserCircle2 size={20} />
+                    </div>
+                    <div className="flex-1 overflow-hidden">
+                        <p className="font-black text-sm text-slate-800 truncate leading-none mb-1 uppercase tracking-tight">{item.name || (item.status === 'SUCCESS' ? 'Người dùng' : 'Người lạ')}</p>
+                        <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest truncate">
+                          {item.timestamp 
+                              ? new Date(item.timestamp.replace(' ', 'T') + 'Z').toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) 
+                              : new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} 
+                          {item.employee_id && ` • ID: ${item.employee_id}`}
+                        </p>
+                    </div>
+                    <div className={`text-[10px] font-black px-2 py-1 rounded-lg border whitespace-nowrap ${
+                        item.status === 'SUCCESS' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 
+                        item.status === 'SPAM' ? 'bg-amber-50 text-amber-600 border-amber-100' : 
+                        'bg-rose-50 text-rose-600 border-rose-100'
+                    }`}>
+                        {item.status === 'SUCCESS' ? formatScore(item.score) : item.status}
+                    </div>
+                  </div>
+                  {item.status !== 'SUCCESS' && item.reason && (
+                    <p className="text-[8px] font-bold text-slate-400 italic ml-14 truncate">"{item.reason}"</p>
+                  )}
                 </div>
               ))
             )}

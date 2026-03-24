@@ -85,3 +85,52 @@ class FaissDB:
         self.index = faiss.IndexFlatIP(self.dimension)
         self.id_map = []
         logger.info("Cleared FAISS index and ID map.")
+
+    def delete(self, employee_id: str) -> bool:
+        """
+        Delete all embeddings for a specific employee.
+        """
+        indices_to_remove = [i for i, eid in enumerate(self.id_map) if eid == employee_id]
+        if not indices_to_remove:
+            return False
+            
+        # FAISS IndexFlat does not support direct deletion by sequential index (using remove_ids requires bitsets/IDSelectors)
+        # For simplicity and given the small scale (Internal Checkin), 
+        # let's rebuild the index as it's small (few hundred employees).
+        
+        # 1. Update id_map (reverse order to avoid index shift issues)
+        for idx in sorted(indices_to_remove, reverse=True):
+            del self.id_map[idx]
+            
+        # 2. Rebuild index
+        new_index = faiss.IndexFlatIP(self.dimension)
+        if len(self.id_map) > 0:
+            # Need to get all vectors from current index and filter
+            # IndexFlatIP does not support reconstruct easily without special flags
+            # Best practice: if small, rebuild from scratch or if large, use IndexIVF
+            # Since we only have id_map, but not original embeddings in memory,
+            # we should have stored original embeddings or used an index that supports reconstruction.
+            
+            # Temporary workaround for IndexFlatIP: 
+            # Reconstruct is only available if it was initialized with IndexFlat.
+            # If reconstruct fails, we might need to store embeddings elsewhere or change index type.
+            try:
+                # Get all embeddings
+                all_embs = []
+                for i in range(self.index.ntotal):
+                    if i not in indices_to_remove:
+                        all_embs.append(self.index.reconstruct(i))
+                
+                if all_embs:
+                    all_embs_np = np.array(all_embs).astype('float32')
+                    new_index.add(all_embs_np)
+            except Exception as e:
+                logger.error(f"Failed to reconstruct vectors for deletion: {e}")
+                # Fallback: if we can't reconstruct, we might need a more robust approach.
+                # However, for FlatIP, reconstruct usually works if built correctly.
+                return False
+
+        self.index = new_index
+        self.save()
+        logger.info(f"Deleted {len(indices_to_remove)} embeddings for employee: {employee_id}")
+        return True

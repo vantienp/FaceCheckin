@@ -27,3 +27,36 @@ class EmployeeRepository:
         cursor = self.db.get_cursor()
         cursor.execute("SELECT * FROM employees")
         return [dict(row) for row in cursor.fetchall()]
+
+    def update_employee(self, employee_id: str, name: str = None, department: str = None) -> bool:
+        try:
+            cursor = self.db.get_cursor()
+            query = "UPDATE employees SET "
+            params = []
+            if name:
+                query += "name = ?, "
+                params.append(name)
+            if department:
+                query += "department = ?, "
+                params.append(department)
+            
+            if not params:
+                return False
+                
+            query = query.rstrip(", ") + " WHERE employee_id = ?"
+            params.append(employee_id)
+            
+            cursor.execute(query, tuple(params))
+            self.db.commit()
+            return cursor.rowcount > 0
+        except Exception:
+            return False
+
+    def delete_employee(self, employee_id: str) -> bool:
+        try:
+            cursor = self.db.get_cursor()
+            cursor.execute("DELETE FROM employees WHERE employee_id = ?", (employee_id,))
+            self.db.commit()
+            return cursor.rowcount > 0
+        except Exception:
+            return False

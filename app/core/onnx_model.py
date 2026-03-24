@@ -28,6 +28,8 @@ class OnnxModel:
         # Configure session options
         sess_opts = ort.SessionOptions()
         sess_opts.intra_op_num_threads = self.num_threads
+        sess_opts.inter_op_num_threads = 1  # Optimized for single pipeline flow
+        sess_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
         sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
         
         # Initialize Inference Session

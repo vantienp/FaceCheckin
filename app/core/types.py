@@ -1,5 +1,16 @@
 from dataclasses import dataclass
+from enum import Enum
 import numpy as np
+
+class CheckinStatus(str, Enum):
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
+    SPAM = "SPAM"
+    UNRECOGNIZED = "UNRECOGNIZED"
+
+class EnrollmentStatus(str, Enum):
+    SUCCESS = "SUCCESS"
+    FAILED = "FAILED"
 
 @dataclass
 class FaceBox:

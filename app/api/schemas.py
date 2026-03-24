@@ -1,5 +1,6 @@
 from pydantic import BaseModel, Field
 from typing import List, Optional
+from app.core.types import CheckinStatus, EnrollmentStatus
 
 class CheckinRequest(BaseModel):
     """
@@ -12,10 +13,11 @@ class CheckinResponse(BaseModel):
     """
     Response model for check-in process.
     """
-    status: str = Field(..., description="SUCCESS, FAILED, SPAM, or UNRECOGNIZED")
+    status: CheckinStatus = Field(..., description="SUCCESS, FAILED, SPAM, or UNRECOGNIZED")
     employee_id: Optional[str] = None
     name: Optional[str] = None
     score: Optional[float] = None
+    liveness_score: Optional[float] = None
     reason: Optional[str] = None
 
 class EnrollmentBatchRequest(BaseModel):
@@ -37,7 +39,7 @@ class EnrollmentResponse(BaseModel):
     """
     Response model for enrollment process.
     """
-    status: str = Field(..., description="SUCCESS or FAILED")
+    status: EnrollmentStatus = Field(..., description="SUCCESS or FAILED")
     reason: Optional[str] = None
 
 class FaceBoxSchema(BaseModel):
@@ -54,3 +56,19 @@ class DetectionResponse(BaseModel):
     status: str
     faces: List[FaceBoxSchema]
     count: int
+
+class EmployeeSchema(BaseModel):
+    employee_id: str
+    name: str
+    department: Optional[str] = None
+
+class LogSchema(BaseModel):
+    id: int
+    employee_id: Optional[str] = None
+    name: Optional[str] = None
+    timestamp: str
+    type: Optional[str] = None
+    score: Optional[float] = None
+    liveness_score: Optional[float] = None
+    status: str
+    reason: Optional[str] = None

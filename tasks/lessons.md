@@ -15,3 +15,18 @@ The `start-enroll-btn` was a `type="submit"` button inside an HTML `<form>`. Its
 
 ### Rule for the future:
 Always use `type="button"` for buttons that are handled purely by JavaScript (AJAX/Fetch) or ensure `event.preventDefault()` is called to prevent unwanted page reloads when using `<form>` elements.
+
+## 2026-03-24: Image Distortion in Frontend Pre-processing
+
+### Issue:
+Face recognition similarity scores dropped significantly (below 0.75 threshold) and enrollment failed with "Face not detected" or low detection scores. Preview images looked stretched/squeezed.
+
+### Root Cause:
+The `react-webcam` component's `getScreenshot()` by default returns a screenshot at the size of the displayed video element, which might have a different aspect ratio or smaller resolution (e.g., 640x360) than the source video stream (1280x720). The crop logic was assuming a 16:9 source and attempted to crop a 640x640 square from it, but if the source was already smaller in height, it would stretch the 360px height to 640px, causing vertical distortion.
+
+### Solution:
+1. Added `forceScreenshotSourceSize={true}` to the `Webcam` component to ensure screenshots are always taken at the source resolution (1280x720).
+2. Implemented a robust center-crop logic that calculates the largest possible square from the source (regardless of its dimensions) and then scales it to the target 640x640 size. This prevents any stretching or squashing of the image.
+
+### Rule for the future:
+When processing images from a webcam for AI/CV tasks, always enforce the source resolution for screenshots and use robust aspect-ratio-preserving crop/scale logic to prevent distortion. Verify image dimensions at each stage of the pipeline if possible.

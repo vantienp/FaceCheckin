@@ -15,7 +15,8 @@ interface CheckinResult {
   status: string;
   employee_id?: string;
   name?: string;
-  confidence?: number;
+  score?: number;
+  confidence?: number; // Keep for backward compatibility if needed but prefer score
   is_live?: boolean;
   reason?: string;
 }
@@ -31,12 +32,13 @@ export default function CheckinView() {
     try {
       const data = await checkinService.processFile(file);
       setResult(data);
-      if (data.status === 'SUCCESS') {
-        setHistory(prev => [data, ...prev].slice(0, 5));
-      }
+      // All results to history
+      setHistory(prev => [data, ...prev].slice(0, 10));
     } catch (error) {
       console.error('Checkin error:', error);
-      setResult({ status: 'ERROR', reason: 'Không thể kết nối đến máy chủ' });
+      const errorResult = { status: 'ERROR', reason: 'Không thể kết nối đến máy chủ' };
+      setResult(errorResult);
+      setHistory(prev => [errorResult, ...prev].slice(0, 10));
     } finally {
       setLoading(false);
     }
@@ -95,7 +97,9 @@ export default function CheckinView() {
                    <div className="grid grid-cols-2 gap-3">
                       <div className="bg-white/5 p-3 rounded-2xl border border-white/5">
                          <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-1">Tin cậy</p>
-                         <p className="text-xl font-black text-blue-400">{(result.confidence! * 100).toFixed(0)}%</p>
+                         <p className="text-xl font-black text-blue-400">
+                            {result.score ? (result.score * 100).toFixed(0) : (result.confidence ? (result.confidence * 100).toFixed(0) : '100')}%
+                         </p>
                       </div>
                       <div className="bg-white/5 p-3 rounded-2xl border border-white/5">
                          <p className="text-[10px] text-slate-500 font-black uppercase tracking-widest mb-1">Thực thể</p>

@@ -159,11 +159,11 @@ Bây giờ tôi tạo doc ngay trong quá trình phát triển.
 
 Ví dụ:
 
-Generate developer documentation for this module.\
-Include:\
+Generate developer documentation for this module.
+Include:
 
-- function explanation\
-- parameters\
+- function explanation
+- parameters
 - example usage
 
 Claude tạo mô tả rõ ràng để đưa vào:
@@ -184,7 +184,7 @@ Thay vì thiết kế đầy đủ trước, tôi nhờ Claude tạo prototype.
 
 Ví dụ:
 
-Build a CLI tool that converts CSV files to JSON.\
+Build a CLI tool that converts CSV files to JSON.
 Use Node.js and include argument parsing.
 
 Claude thường tạo:
@@ -207,11 +207,11 @@ Trước khi mở pull request, tôi thường nhờ Claude review code.
 
 Ví dụ:
 
-Review this code as a senior developer.\
-Look for:\
+Review this code as a senior developer.
+Look for:
 
-- bugs\
-- performance issues\
+- bugs
+- performance issues
 - security risks
 
 Claude thường phát hiện:
@@ -250,7 +250,7 @@ Và khi đã quen với các workflow này, rất khó quay lại cách làm vi�
 
 #### Hầu hết mọi người đang dùng Claude Code sai cách. Đây là những thói quen giúp sửa điều đó.
 
-Tôi đọc được ghi chú của một kỹ sư phần mềm có hơn 30 năm kinh nghiệm.\
+Tôi đọc được ghi chú của một kỹ sư phần mềm có hơn 30 năm kinh nghiệm.
 Ông đã chuyển từ:
 
 ChatGPT → Copilot → Cursor → Claude Code
@@ -315,15 +315,15 @@ Prompt không có cấu trúc → Claude dễ hiểu sai.
 
 Hãy dùng format như:
 
-# Goal\
+# Goal
 
-## Requirements\
+## Requirements
 
-## Constraints\
+## Constraints
 
 ## Edge Cases
 
-- case 1\
+- case 1
 - case 2
 
 Điều này giúp:
@@ -410,8 +410,8 @@ Biến workflow lặp lại thành command.
 
 Ví dụ:
 
-/commit\
-/build-run\
+/commit
+/build-run
 /cleanup
 
 Claude sẽ hoạt động giống dev environment tùy chỉnh của bạn.
@@ -420,9 +420,9 @@ Claude sẽ hoạt động giống dev environment tùy chỉnh của bạn.
 
 Claude có nhiều mức suy nghĩ:
 
-think\
-think hard\
-think harder\
+think
+think hard
+think harder
 ultrathink
 
 Dùng cho:
@@ -495,15 +495,17 @@ Luôn review trước.
 
 Tạo loop:
 
-Build\
-↓\
-Run\
-↓\
-Check logs\
-↓\
-Fix\
-↓\
+```text
+Build
+↓
+Run
+↓
+Check logs
+↓
+Fix
+↓
 Repeat
+```
 
 Claude có thể tự lặp lại cho đến khi fix xong bug.
 

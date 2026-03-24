@@ -29,40 +29,59 @@ const CameraView = forwardRef<CameraViewRef, CameraViewProps>(({ onCapture, isPr
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
 
   const capture = useCallback(() => {
+    if (isProcessing) return;
+    
+    console.log("Triggering capture...");
     const imageSrc = webcamRef.current?.getScreenshot();
-    if (imageSrc) {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        if (!ctx) return;
-
-        // Target size for crop
-        const targetWidth = 640;
-        const targetHeight = 640;
-
-        canvas.width = targetWidth;
-        canvas.height = targetHeight;
-
-        // Calculate crop offsets to crop from the center
-        const sx = (img.width - targetWidth) / 2;
-        const sy = (img.height - targetHeight) / 2;
-
-        // Draw the cropped area onto the canvas
-        ctx.drawImage(
-          img,
-          sx, sy, targetWidth, targetHeight,
-          0, 0, targetWidth, targetHeight
-        );
-
-        // Export with 85% JPEG quality
-        const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-        const file = dataURLtoFile(croppedDataUrl, `capture_${Date.now()}.jpg`);
-        onCapture(file);
-      };
-      img.src = imageSrc;
+    
+    if (!imageSrc) {
+      console.error("Failed to get screenshot from webcam. Stream might not be ready.");
+      alert("Máy ảnh chưa sẵn sàng, vui lòng đợi giây lát.");
+      return;
     }
-  }, [webcamRef, onCapture]);
+
+    const img = new Image();
+    img.onload = () => {
+      console.log("Image loaded for processing...");
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        console.error("Failed to get canvas context");
+        return;
+      }
+
+      // Target size for direct crop (no scaling)
+      const targetWidth = 640;
+      const targetHeight = 640;
+
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+
+      // Direct center crop logic: no scaling, just a 640x640 cutout
+      // Assuming source is 1280x720, sx = (1280-640)/2 = 320, sy = (720-640)/2 = 40
+      const sx = (img.width - targetWidth) / 2;
+      const sy = (img.height - targetHeight) / 2;
+
+      // Draw the 640x640 cropped area directly onto the 640x640 canvas (1:1 mapping)
+      ctx.drawImage(
+        img,
+        sx, sy, targetWidth, targetHeight,
+        0, 0, targetWidth, targetHeight
+      );
+
+      // Export with 85% JPEG quality
+      const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const file = dataURLtoFile(croppedDataUrl, `capture_${Date.now()}.jpg`);
+      console.log("Image processed, calling onCapture callback...");
+      onCapture(file);
+    };
+    
+    img.onerror = () => {
+      console.error("Failed to load screenshot image object.");
+    };
+    
+    img.src = imageSrc;
+  }, [webcamRef, onCapture, isProcessing]);
 
   useImperativeHandle(ref, () => ({
     capture
@@ -80,6 +99,7 @@ const CameraView = forwardRef<CameraViewRef, CameraViewProps>(({ onCapture, isPr
           ref={webcamRef}
           mirrored={true}
           screenshotFormat="image/jpeg"
+          forceScreenshotSourceSize={true}
           videoConstraints={{
             facingMode,
             width: 1280,

@@ -33,7 +33,7 @@
 }
 
 @utility animate-scan {
-  animation: scan 3s ease-in-out infinite;
+  animation: scan 3s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 @utility animate-float {
@@ -41,9 +41,19 @@
 }
 
 @keyframes scan {
-  0%, 100% { top: 10%; opacity: 0; }
-  10%, 90% { opacity: 1; }
-  50% { top: 90%; }
+  0%, 100% { 
+    top: 5%; 
+    opacity: 0; 
+    transform: scaleX(0.8);
+  }
+  10%, 90% { 
+    opacity: 1; 
+    transform: scaleX(1);
+  }
+  50% { 
+    top: 95%; 
+    transform: scaleX(0.9);
+  }
 }
 
 @keyframes float {

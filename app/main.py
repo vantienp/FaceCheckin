@@ -1,5 +1,6 @@
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import os
@@ -10,6 +11,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.core.logger import get_logger
 from app.api.v1.api_router import api_router
+from app.core.exceptions import AIBackendException
 
 logger = get_logger("AI-BE")
 
@@ -27,6 +29,26 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan
 )
+
+# Exception Handlers
+@app.exception_handler(AIBackendException)
+async def ai_backend_exception_handler(request: Request, exc: AIBackendException):
+    logger.error(f"AI Backend Error: {exc.message} | Path: {request.url.path}")
+    content = {"status": "FAILED", "reason": exc.message}
+    if exc.detail:
+        content["detail"] = exc.detail
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=content,
+    )
+
+@app.exception_handler(Exception)
+async def general_exception_handler(request: Request, exc: Exception):
+    logger.exception(f"Unhandled Exception: {str(exc)} | Path: {request.url.path}")
+    return JSONResponse(
+        status_code=500,
+        content={"status": "FAILED", "reason": "Internal Server Error"},
+    )
 
 # Configure CORS
 origins = [

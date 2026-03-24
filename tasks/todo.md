@@ -91,15 +91,55 @@
 - [x] Phase 6.8: Tái thiết kế UI/UX theo tiêu chuẩn Pro Max (Bento Grid, Glassmorphism Lite, Scanning Animation).
 - [x] Phase 6.9: Tái cấu trúc bố cục 3 cột song song (Side-Main-Side), tối ưu 16:9, làm đẹp Button và Form theo phong cách Dashboard chuyên nghiệp.
 
-## Phase 7: Integrate with the Internal System
+## Phase 7: Integrate with Internal System & Quality Control
 
-- [x] Phase 7.1: Cập nhật Data Schemas hỗ trợ lại `image_base64` và `images_base64` (list).
-- [x] Phase 7.2: Xây dựng hàm tiện ích `base64_to_cv2` trong `app/utils/image_ops.py`.
-- [x] Phase 7.3: Refactor endpoints `POST /process` và `POST /batch` để xử lý Base64 ưu tiên.
-- [ ] Phase 7.4: Kiểm tra khả năng xử lý payload Base64 dung lượng lớn.
-- [x] Phase 7.5: Tài liệu hóa đặc tả API Base64 cho phía IS.
-- [x] Phase 7.6: Tinh gọn API (Chỉ hỗ trợ Base64), loại bỏ hoàn toàn URL và Multipart File khỏi source code, lưu trữ tài liệu archive.
-- [x] Phase 7.7: Tối ưu hoá ảnh gửi qua API bằng cách Crop ảnh về 640x640 trên Frontend và nén JPEG 85%.
+### Phase 7.1: Base64 Integration & Optimization
+
+- [x] Cập nhật Data Schemas hỗ trợ lại `image_base64` và `images_base64` (list).
+- [x] Xây dựng hàm tiện ích `base64_to_cv2` trong `app/utils/image_ops.py`.
+- [x] Refactor endpoints `POST /process` và `POST /batch` để xử lý Base64 ưu tiên.
+- [ ] Kiểm tra khả năng xử lý payload Base64 dung lượng lớn.
+
+### Phase 7.2: API Consolidation & FE Pre-processing
+
+- [x] Tài liệu hóa đặc tả API Base64 cho phía IS.
+- [x] Tinh gọn API (Chỉ hỗ trợ Base64), loại bỏ hoàn toàn URL và Multipart File khỏi source code.
+- [x] Tối ưu hoá ảnh gửi qua API bằng cách Crop ảnh về 640x640 trên Frontend và nén JPEG 85%.
+
+### Phase 7.3: Backend Cleanup & Standardization
+
+- [x] Dọn dẹp mã nguồn: Xóa thư mục `app/integration/` và file `is_api_client.py`. Lưu trữ và dọn dẹp các module cũ (URL/Multipart) vào thư mục archive/ngừng hỗ trợ.
+- [x] Chuẩn hóa Types & Enums: Định nghĩa `CheckinStatus` và `EnrollmentStatus` (Enum).
+- [x] Refactor Service Layer: Chuyển đổi các hàm xử lý trả về Pydantic Models thay vì Dict.
+
+### Phase 7.4: Concurrency & Error Handling
+
+- [x] Triển khai Hệ thống Xử lý Lỗi toàn cục (Global Exception Handler) và Custom Exceptions.
+- [x] Tối ưu hóa Concurrency: Sử dụng `asyncio.Semaphore(2)` và `run_in_threadpool` cho AI Pipeline.
+- [x] Cấu hình ONNXRuntime thread (`intra_op`, `inter_op`) tối ưu cho 4 vCPU.
+
+### Phase 7.5: Admin Panel & Data Management
+
+- [x] Xây dựng các API Admin: Liệt kê nhân viên, Xóa nhân viên (SQLite + FAISS), Truy xuất Logs đầy đủ.
+- [x] Phát triển Tab Settings/Admin trên Frontend React để quản lý dữ liệu trực quan.
+- [x] Kiểm tra tính toàn vẹn dữ liệu khi thực hiện xóa/sửa nhân viên từ Admin Panel.
+
+### Phase 7.6: UI/UX Refinement & Bug Fixes
+
+- [x] Sửa lỗi UI: Hiển thị đúng Score (thay vì NaN%) và đồng bộ mapping giữa FE-BE.
+- [x] Nâng cấp log history: Hiển thị đầy đủ trạng thái (Spam, Failed, Success) kèm chi tiết lỗi trên UI.
+- [x] Tối ưu hóa trải nghiệm người dùng: Thêm hiệu ứng scanning, thông báo trạng thái realtime.
+
+### Phase 7.7: Admin & System API Completion
+
+- [x] Task 7.7.1: Migrate SQLite schema (Thêm `type`, `reason`, `liveness_score`).
+- [x] Task 7.7.2: Refactor `CheckinRepository` & `LogSchema` để hỗ trợ dữ liệu mở rộng (Filter type, date).
+- [x] Task 7.7.3: Hoàn thiện API Admin (Update User, Re-enroll).
+- [x] Task 7.7.4: Triển khai API System (Config realtime, Health check, Stats).
+- [x] Task 7.7.5: Phát triển UI Admin/Settings trên Frontend để quản lý logs, users và system config.
+- [x] Task 7.7.6: Tích hợp API Key/Token bảo mật cho các endpoint quản trị.
+
+### Phase 7.8: Quality Control & Final Cleanup
 
 ## Phase 8: Code Review & Quality Control
 
@@ -113,11 +153,11 @@
 - 2026-03-16: Initialized `tasks/todo.md` with new tasks.
 - 2026-03-16: Completed Phase 1 and Phase 2 implementation.
 - 2026-03-17: Fixed Enrollment UI refresh bug (page reload on form submission).
-- 2026-03-20: Implemented Phase 7.7 (Frontend image crop to 640x640 and 85% JPEG compression before sending Base64 to API).
+- 2026-03-24: Fixed Image Distortion in Frontend (CameraView) causing low recognition scores and enrollment failures. Enforced 1280x720 capture and robust square crop to 640x640 with 85% JPEG.
 
 log lỗi hiện tại:
 
-- kiểm tra xem anti spam chặn check-in khiến fail hay do việc crop và nén ảnh gây nên.
+- (RESOLVED) fixed image distortion.
 - UI không hiển thị score khi check-in thành công đang hiển thị là NaN%, cần hiển
 - Cần log ra khi thực hiện check-in/enrollment để test thay vì chỉ log API trong terminal
 - Cần có tab setting thật để xem các log có thể đc get lên UI, lịch sử check-in thành công hay thất bại.

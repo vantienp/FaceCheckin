@@ -22,10 +22,11 @@ interface EnrollmentPanelProps {
   files: (File | null)[];
   onCapture: () => void;
   onReset: () => void;
+  onStart: () => void;
   isCapturing: boolean;
 }
 
-export default function EnrollmentPanel({ files, onCapture, onReset, isCapturing }: EnrollmentPanelProps) {
+export default function EnrollmentPanel({ files, onCapture, onReset, onStart, isCapturing }: EnrollmentPanelProps) {
   const [isModeActive, setIsModeActive] = useState(false);
   const [step, setStep] = useState(0); 
   const [employeeId, setEmployeeId] = useState('');
@@ -36,6 +37,7 @@ export default function EnrollmentPanel({ files, onCapture, onReset, isCapturing
 
   const handleStart = () => {
     onReset();
+    onStart();
     setStep(0);
     setIsModeActive(true);
     setSuccess(false);
@@ -70,6 +72,8 @@ export default function EnrollmentPanel({ files, onCapture, onReset, isCapturing
       const res = await enrollmentService.batchFile(employeeId, name, validFiles);
       if (res.status === 'SUCCESS') {
         setSuccess(true);
+        setIsModeActive(false);
+        onReset(); // Switch back to check-in mode in App.tsx
       } else {
         setError(res.reason || 'Lỗi đăng ký');
       }

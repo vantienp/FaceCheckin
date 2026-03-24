@@ -46,3 +46,9 @@ class Matcher:
         """
         self.db.add(employee_id, embedding)
         self.db.save()
+
+    def delete_employee(self, employee_id: str) -> bool:
+        """
+        Delete all embeddings for a specific employee.
+        """
+        return self.db.delete(employee_id)

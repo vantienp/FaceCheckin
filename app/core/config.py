@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     face_guide: FaceGuideSettings = FaceGuideSettings()
     network: NetworkSettings = NetworkSettings()
 
+    api_key: str = Field("mebisoft_secret_key_2026", env="API_KEY")
+
     def __init__(self, **values: Any):
         super().__init__(**values)
         self._load_config_yaml()
@@ -97,6 +99,18 @@ class Settings(BaseSettings):
                     self._deep_update(attr, value)
                 else:
                     setattr(settings_obj, key, value)
+
+    def save_config_yaml(self):
+        """Saves current settings back to config.yaml."""
+        try:
+            # Convert Pydantic model to dict, exclude private attributes
+            data = self.model_dump()
+            with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+                yaml.safe_dump(data, f, default_flow_style=False, allow_unicode=True)
+            return True
+        except Exception as e:
+            print(f"Failed to save config: {e}")
+            return False
 
     @property
     def SQLITE_PATH(self):
