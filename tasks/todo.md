@@ -141,6 +141,19 @@
 
 ### Phase 7.8: Quality Control & Final Cleanup
 
+- [x] Task 7.8.1: SQLite Refactoring (Enable FK, Migrations for nullable employee_id, new `employee_embeddings` table).
+- [x] Task 7.8.2: Implement `upsert` in `EmployeeRepository`.
+- [x] Task 7.8.3: FAISS Optimization (Rebuild from SQLite logic, batch add with deferred save).
+- [x] Task 7.8.4: Service Layer Standardization (Anti-spam time UTC, move magic numbers to settings).
+- [x] Task 7.8.5: Concurrency Standardization (Use `asyncio.to_thread` for all AI/CPU tasks).
+- [x] Task 7.8.6: Final verification and cleanup of redundant code.
+
+### Phase 7.9: API Enhancement (Admin & System)
+
+- [x] Task 7.9.1: Triển khai endpoint `GET /api/v1/admin/employees/{employee_id}`.
+- [x] Task 7.9.2: Triển khai endpoint `GET /api/v1/admin/employees/{employee_id}/logs`.
+- [x] Task 7.9.3: Triển khai endpoint `GET /api/v1/system/health/models` để kiểm tra chi tiết trạng thái AI models.
+
 ## Phase 8: Code Review & Quality Control
 
 - [ ] Final verification of the whole system.

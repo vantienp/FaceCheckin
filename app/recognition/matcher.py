@@ -1,4 +1,4 @@
-from typing import Optional, Tuple
+from typing import Optional, Tuple, List, Dict
 import numpy as np
 from app.recognition.faiss_db import FaissDB
 from app.core.config import settings
@@ -40,15 +40,44 @@ class Matcher:
             logger.info(f"==> MATCH FAILED: Best match '{employee_id}' below threshold.")
             return None, score
 
-    def add_employee(self, employee_id: str, embedding: np.ndarray):
+    def add_employee(self, employee_id: str, embedding: np.ndarray, save: bool = True):
         """
         Register a new employee with their embedding.
+        :param save: If True, persist index to disk immediately.
         """
         self.db.add(employee_id, embedding)
-        self.db.save()
+        if save:
+            self.db.save()
 
     def delete_employee(self, employee_id: str) -> bool:
         """
-        Delete all embeddings for a specific employee.
+        Delete all embeddings for a specific employee from in-memory index.
+        Note: The actual deletion should be synced with SQLite.
         """
-        return self.db.delete(employee_id)
+        success = self.db.delete(employee_id)
+        if success:
+            self.db.save()
+        return success
+
+    def rebuild_index(self, all_embeddings: List[Dict]):
+        """
+        Completely rebuild the FAISS index from a list of embeddings.
+        :param all_embeddings: List of dicts with 'employee_id' and 'embedding' (numpy array).
+        """
+        logger.info(f"Rebuilding FAISS index with {len(all_embeddings)} records...")
+        self.db.clear()
+        
+        if not all_embeddings:
+            self.db.save()
+            return
+
+        employee_ids = [item['employee_id'] for item in all_embeddings]
+        embeddings = np.stack([item['embedding'] for item in all_embeddings])
+        
+        self.db.bulk_add(employee_ids, embeddings)
+        self.db.save()
+        logger.info("FAISS index rebuild complete.")
+        
+    def save(self):
+        """Manually save the index."""
+        self.db.save()

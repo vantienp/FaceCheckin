@@ -2,6 +2,7 @@ import os
 import onnxruntime as ort
 import numpy as np
 from typing import List, Dict, Union
+from app.core.exceptions import ModelLoadError
 
 class OnnxModel:
     """
@@ -16,7 +17,7 @@ class OnnxModel:
         :param providers: List of ONNX execution providers
         """
         if not os.path.exists(model_path):
-            raise FileNotFoundError(f"Model file not found: {model_path}")
+            raise ModelLoadError(model_path, "File not found")
             
         self.model_path = model_path
         self.num_threads = num_threads
@@ -25,15 +26,18 @@ class OnnxModel:
         if providers is None:
             providers = ['CPUExecutionProvider']
             
-        # Configure session options
-        sess_opts = ort.SessionOptions()
-        sess_opts.intra_op_num_threads = self.num_threads
-        sess_opts.inter_op_num_threads = 1  # Optimized for single pipeline flow
-        sess_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
-        sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        
-        # Initialize Inference Session
-        self.session = ort.InferenceSession(self.model_path, sess_options=sess_opts, providers=providers)
+        try:
+            # Configure session options
+            sess_opts = ort.SessionOptions()
+            sess_opts.intra_op_num_threads = self.num_threads
+            sess_opts.inter_op_num_threads = 1  # Optimized for single pipeline flow
+            sess_opts.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+            sess_opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+            
+            # Initialize Inference Session
+            self.session = ort.InferenceSession(self.model_path, sess_options=sess_opts, providers=providers)
+        except Exception as e:
+            raise ModelLoadError(self.model_path, str(e))
         
         # Get input and output information
         self.input_nodes = self.session.get_inputs()

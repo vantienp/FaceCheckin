@@ -184,3 +184,13 @@ Dưới đây là phân tích chi tiết để trả lời các câu hỏi của
 
 - Như đã nói ở trên, ảnh sẽ được chụp với kích thước 1280x720 (kích thước tiêu chuẩn) sau đó sẽ thực hiện center crop về 640x640, lý do cần phải chọn center crop là để ảnh khi crop khuôn mặt sẽ nằm ở chính giữa, vì chúng ta có khung face guide, khi này tâm crop và tâm face guide sẽ trùng nhau, suy ra khuôn mặt user sẽ luôn ở giữa.
 - Ở đây chỉ crop mà không scale, mục đích là giữ chất lượng ảnh cho quá trình xử lý của các model AI vì scale sẽ ảnh hưởng rất nhiều đến chất lượng ảnh, điều này đã được chứng minh. Sau các bước này sẽ đến bước encode về base64 với chất lượng ảnh jpeg 85%.
+
+---
+
+- thêm Get employee/{employee_id}
+- thêm get employee_log/{employee_id}
+- đã kiểm tra được trạng thái của các model hay chưa? (Get health check model)
+
+Các service hiện đang trả về response object với status FAILED thay
+vì raise exception. Điều này khiến global exception handler trong main.py ít được
+tận dụng.

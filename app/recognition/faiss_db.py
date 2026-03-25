@@ -45,7 +45,24 @@ class FaissDB:
         # Add to mapping
         self.id_map.append(employee_id)
         
-        logger.info(f"Added embedding for employee: {employee_id}. Total count: {len(self.id_map)}")
+        logger.debug(f"Added embedding for employee: {employee_id}. Total count: {len(self.id_map)}")
+
+    def bulk_add(self, employee_ids: List[str], embeddings: np.ndarray):
+        """
+        Add multiple normalized embeddings at once.
+        :param employee_ids: List of employee IDs corresponding to each embedding.
+        :param embeddings: Numpy array of shape (N, dimension).
+        """
+        if embeddings.shape[1] != self.dimension:
+            raise ValueError(f"Embedding dimension mismatch: {embeddings.shape[1]} != {self.dimension}")
+        if len(employee_ids) != embeddings.shape[0]:
+            raise ValueError("Length of employee_ids must match number of embeddings.")
+            
+        emb_f32 = embeddings.astype('float32')
+        self.index.add(emb_f32)
+        self.id_map.extend(employee_ids)
+        
+        logger.info(f"Bulk added {len(employee_ids)} embeddings. Total count: {len(self.id_map)}")
 
     def search(self, embedding: np.ndarray, top_k: int = 1) -> List[Tuple[str, float]]:
         """
@@ -75,10 +92,14 @@ class FaissDB:
 
     def load(self):
         """Load index and mapping from disk."""
-        self.index = faiss.read_index(self.index_path)
-        with open(self.id_map_path, 'rb') as f:
-            self.id_map = pickle.load(f)
-        logger.info(f"Loaded FAISS index from disk. Total records: {self.index.ntotal}")
+        try:
+            self.index = faiss.read_index(self.index_path)
+            with open(self.id_map_path, 'rb') as f:
+                self.id_map = pickle.load(f)
+            logger.info(f"Loaded FAISS index from disk. Total records: {self.index.ntotal}")
+        except Exception as e:
+            logger.error(f"Failed to load FAISS index: {e}")
+            raise StorageError(f"Failed to load FAISS index from {self.index_path}: {str(e)}")
 
     def clear(self):
         """Clear all data from index and mapping."""
@@ -89,33 +110,20 @@ class FaissDB:
     def delete(self, employee_id: str) -> bool:
         """
         Delete all embeddings for a specific employee.
+        Note: Rebuild from source (SQLite) is preferred over this method.
         """
         indices_to_remove = [i for i, eid in enumerate(self.id_map) if eid == employee_id]
         if not indices_to_remove:
             return False
             
-        # FAISS IndexFlat does not support direct deletion by sequential index (using remove_ids requires bitsets/IDSelectors)
-        # For simplicity and given the small scale (Internal Checkin), 
-        # let's rebuild the index as it's small (few hundred employees).
-        
-        # 1. Update id_map (reverse order to avoid index shift issues)
-        for idx in sorted(indices_to_remove, reverse=True):
-            del self.id_map[idx]
+        # Remove from id_map
+        self.id_map = [eid for i, eid in enumerate(self.id_map) if i not in indices_to_remove]
             
-        # 2. Rebuild index
+        # Rebuild index (since FlatIP doesn't support easy deletion)
         new_index = faiss.IndexFlatIP(self.dimension)
         if len(self.id_map) > 0:
-            # Need to get all vectors from current index and filter
-            # IndexFlatIP does not support reconstruct easily without special flags
-            # Best practice: if small, rebuild from scratch or if large, use IndexIVF
-            # Since we only have id_map, but not original embeddings in memory,
-            # we should have stored original embeddings or used an index that supports reconstruction.
-            
-            # Temporary workaround for IndexFlatIP: 
-            # Reconstruct is only available if it was initialized with IndexFlat.
-            # If reconstruct fails, we might need to store embeddings elsewhere or change index type.
             try:
-                # Get all embeddings
+                # Reconstruct remaining vectors
                 all_embs = []
                 for i in range(self.index.ntotal):
                     if i not in indices_to_remove:
@@ -125,12 +133,10 @@ class FaissDB:
                     all_embs_np = np.array(all_embs).astype('float32')
                     new_index.add(all_embs_np)
             except Exception as e:
-                logger.error(f"Failed to reconstruct vectors for deletion: {e}")
-                # Fallback: if we can't reconstruct, we might need a more robust approach.
-                # However, for FlatIP, reconstruct usually works if built correctly.
+                logger.error(f"Failed to reconstruct vectors during delete: {e}")
                 return False
 
         self.index = new_index
-        self.save()
-        logger.info(f"Deleted {len(indices_to_remove)} embeddings for employee: {employee_id}")
+        # We don't save immediately here, let the caller decide or call save()
+        logger.info(f"In-memory deletion: Removed {len(indices_to_remove)} embeddings for {employee_id}")
         return True

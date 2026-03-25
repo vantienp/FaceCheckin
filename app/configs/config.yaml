@@ -16,7 +16,7 @@ recognition:
   similarity_threshold: 0.75
 
 liveness:
-  threshold: 0.2
+  threshold: 0.5
 
 checkin:
   anti_spam_seconds: 15

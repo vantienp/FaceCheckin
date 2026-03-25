@@ -50,11 +50,11 @@ Khi tôi duyệt kế hoạch, Claude mới bắt đầu viết code.
 
 Trước khi xây dựng gì nghiêm túc, tôi yêu cầu Claude hiểu repo trước.
 
-Explore this repository and summarize:\
+Explore this repository and summarize:
 
-- project architecture\
-- important modules\
-- dependencies\
+- project architecture
+- important modules
+- dependencies
 - possible technical debt
 
 Claude có thể xác định khá chính xác:
@@ -81,10 +81,10 @@ Write a clear commit message for the staged changes. Use conventional commit for
 
 Ví dụ kết quả:
 
-feat(auth): add JWT middleware for protected routes\
+feat(auth): add JWT middleware for protected routes
 
-- implemented token verification\
-- added error handling for expired tokens\
+- implemented token verification
+- added error handling for expired tokens
 - updated authentication guards
 
 Lịch sử commit vẫn sạch và rõ ràng mà không tốn thời gian.

@@ -42,6 +42,46 @@ async def health_check():
         "faiss_count": get_faiss_db().index.ntotal if faiss_status else 0
     }
 
+@router.get("/health/models")
+async def health_models_check(
+    pipeline = Depends(get_pipeline)
+):
+    """Detailed health check for AI models."""
+    models_info = {}
+    
+    # 1. Detector (SCRFD)
+    detector = pipeline.detector
+    models_info["detector"] = {
+        "name": "SCRFD",
+        "loaded": detector is not None,
+        "model_path": detector.model.model_path if detector else None,
+        "input_shape": detector.model.get_input_shape() if detector else None,
+        "conf_threshold": detector.conf_thresh if detector else None
+    }
+    
+    # 2. Liveness (MiniFASNetV2)
+    liveness = pipeline.liveness
+    models_info["liveness"] = {
+        "name": "MiniFASNetV2",
+        "loaded": liveness is not None,
+        "model_path": liveness.model.model_path if liveness else None,
+        "input_shape": liveness.model.get_input_shape() if liveness else None
+    }
+    
+    # 3. Embedder (MobileFaceNet)
+    embedder = pipeline.embedder
+    models_info["embedder"] = {
+        "name": "MobileFaceNet",
+        "loaded": embedder is not None,
+        "model_path": embedder.model.model_path if embedder else None,
+        "input_shape": embedder.model.get_input_shape() if embedder else None
+    }
+    
+    return {
+        "status": "healthy" if all(m["loaded"] for m in models_info.values()) else "degraded",
+        "models": models_info
+    }
+
 @router.get("/config")
 async def get_system_config():
     """Get current runtime configuration."""

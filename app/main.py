@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 import os
 import sys
+import asyncio
 
 # Add root to path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -12,6 +13,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.core.logger import get_logger
 from app.api.v1.api_router import api_router
 from app.core.exceptions import AIBackendException
+from app.api.deps import get_employee_repo, get_matcher
 
 logger = get_logger("AI-BE")
 
@@ -19,6 +21,22 @@ logger = get_logger("AI-BE")
 async def lifespan(app: FastAPI):
     # Startup logic
     logger.info("AI Backend Service starting up...")
+    
+    # Rebuild FAISS index from SQLite on startup to ensure consistency
+    try:
+        emp_repo = get_employee_repo()
+        matcher = get_matcher()
+        
+        # Use to_thread for CPU-heavy rebuild
+        all_embeddings = await asyncio.to_thread(emp_repo.get_all_embeddings)
+        if all_embeddings:
+            await asyncio.to_thread(matcher.rebuild_index, all_embeddings)
+            logger.info(f"FAISS index synchronized with SQLite ({len(all_embeddings)} embeddings loaded).")
+        else:
+            logger.info("No embeddings found in SQLite. FAISS index initialized empty.")
+    except Exception as e:
+        logger.error(f"Failed to synchronize FAISS index on startup: {e}")
+
     yield
     # Shutdown logic
     logger.info("AI Backend Service shutting down...")

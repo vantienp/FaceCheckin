@@ -30,3 +30,17 @@ The `react-webcam` component's `getScreenshot()` by default returns a screenshot
 
 ### Rule for the future:
 When processing images from a webcam for AI/CV tasks, always enforce the source resolution for screenshots and use robust aspect-ratio-preserving crop/scale logic to prevent distortion. Verify image dimensions at each stage of the pipeline if possible.
+
+## 2026-03-25: Testing Global Exception Handlers with FastAPI TestClient
+
+### Issue:
+When testing global exception handlers in FastAPI using `TestClient`, the client may raise the exception directly to the test case instead of returning the JSON response from the handler, causing the test to fail.
+
+### Root Cause:
+By default, `TestClient` has `raise_server_exceptions=True`, which re-raises any unhandled exception (or exceptions handled by custom handlers) in the test process. This bypasses the logic where the test can assert on the status code and response body.
+
+### Solution:
+Initialize `TestClient` with `raise_server_exceptions=False` when testing custom exception handlers: `client = TestClient(app, raise_server_exceptions=False)`.
+
+### Rule for the future:
+Always set `raise_server_exceptions=False` in `TestClient` when writing tests that specifically verify how the application handles exceptions and returns error responses.

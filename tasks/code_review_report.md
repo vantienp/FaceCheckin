@@ -1,175 +1,69 @@
-# Code Review Report - Internal Face Checkin System
+### 1. Tổng quan Kiến trúc (Architecture)
 
-## 1. Tổng quan hệ thống (System Overview)
+Hệ thống được thiết kế theo mô hình Layered Architecture (Kiến trúc phân lớp) rất rõ   
 
-Hệ thống là một ứng dụng điểm danh nội bộ sử dụng nhận diện khuôn mặt, được xây dựng trên nền tảng FastAPI. Kiến trúc tập trung vào xử lý Pipeline AI (Detection -> Alignment -> Liveness -> Embedding) và So khớp vector (FAISS). Hệ thống cung cấp các API endpoint thông qua HTTP REST phục vụ cho frontend và chuẩn bị sẵn sàng cho việc tích hợp với Hệ thống Nội bộ (Internal System - IS).
+ràng, giúp tách biệt trách nhiệm (Separation of Concerns):
 
-## 2. Cấu trúc thư mục (Repository Organization)
+- API Layer (`app/api/`): Sử dụng FastAPI, định nghĩa các endpoint và schema (Pydantic).
 
-Dự án được tổ chức theo mô hình Layered Architecture:
+- Service Layer (`app/services/`): Chứa logic nghiệp vụ chính (CheckinService, EnrollmentService, AntiSpamService).
 
-- `app/api/`: Định nghĩa API Router, Schema, và Dependency Injection (`deps.py`).
-- `app/services/`: Logic nghiệp vụ lõi (`checkin_service.py`, `enrollment_service.py`, `anti_spam.py`).
-- `app/pipeline/`: Lớp điều phối (Orchestrator) kết nối các mô hình AI riêng lẻ (`face_pipeline.py`).
-- `app/vision/` & `app/ai/`: Lớp xử lý AI/Computer Vision thấp hơn (Detector, Aligner, Embedder, Liveness).
-- `app/recognition/`: Quản lý CSDL Vector FAISS và Matcher.
-- `app/storage/`: Tương tác với CSDL Relational SQLite.
-- `app/integration/`: Nơi chứa code giao tiếp với external services (`is_api_client.py` hiện tại đang trống).
+- Pipeline Layer (`app/pipeline/`): Điều phối luồng xử lý AI (Detection -> Alignment -> Liveness -> Embedding).
 
-## 3. Luồng hoạt động (System Flow)
+- Vision/AI Layer (`app/vision/, app/ai/`): Các wrapper cho mô hình ONNX (SCRFD, ArcFace, MiniFASNet).
 
-1. **Request Lifecycle**: Client gọi API REST tới endpoint `/api/v1/checkin` hoặc `/api/v1/enroll`.
-2. **Dependency Injection**: FastAPI sử dụng `app.api.deps` để inject `CheckinService` (hoặc `EnrollmentService`). Các AI Model (Pipeline, FAISS) được khởi tạo dưới dạng Singleton để tiết kiệm bộ nhớ và thời gian load mô hình.
-3. **Pipeline Processing**: `CheckinService` gọi `FacePipeline.process()`. Pipeline sẽ chạy tuần tự:
-   - `SCRFDDetector`: Phát hiện Face (hoặc dùng pre-detected faces).
-   - `FaceAligner`: Căn chỉnh khuôn mặt.
-   - `LivenessCheck`: Đánh giá ảnh thật/giả.
-   - `FaceEmbedder`: Trích xuất vector 512-d.
-4. **Business Rule Evaluation**: `CheckinService` kiểm tra ngưỡng liveness (từ `settings.liveness.threshold`). Nếu qua, tiến hành so khớp với `Matcher` (FAISS).
-5. **Anti-Spam & Storage**: Nếu nhận diện thành công, hệ thống qua lớp Anti-spam để chống spam request, sau đó lưu kết quả vào SQLite qua `CheckinRepository`.
-6. **Integration (Pending)**: Luồng gửi dữ liệu điểm danh sang IS chưa được implement (file `app/integration/is_api_client.py` đang rỗng).
+- Recognition Layer (`app/recognition/`): Quản lý Vector DB (Faiss) và logic so khớp    (Matcher).
 
-## 4. Các Entry Points (Entry Points)
-
-- **API Server**: `app/main.py` - Chạy Uvicorn server, cấu hình CORS (cho Vite localhost:5173 và 3000) và gắn router `/api/v1`.
-- **API Routers**: `app/api/v1/api_router.py` quản lý các prefix `/checkin` và `/enroll`.
-- **Health Check**: `GET /health` trong `main.py`.
-
-## 5. Các lớp Service & Module (Service Layers & Modules)
-
-- **Dependency Injection (`app/api/deps.py`)**: Đóng vai trò như một IoC container đơn giản. Khởi tạo Singleton cho các components nặng (`_db`, `_faiss_db`, `_pipeline`) và factory functions cho các Repositories/Services.
-- **Service Layer (`app/services/`)**: Tách biệt rõ ràng với tầng HTTP và AI. `CheckinService` và `EnrollmentService` chỉ nhận np.ndarray và trả về dict kết quả.
-- **Pipeline Layer (`app/pipeline/`)**: Đóng gói các thuật toán AI phức tạp. Dễ dàng mock/stub khi test Service Layer.
-
-## 6. Hệ thống Utility (Utility Modules)
-
-- `app/core/logger.py`: Cung cấp logger chuẩn hóa cho toàn dự án.
-- `app/core/config.py`: Quản lý tham số cấu hình (vd: ngưỡng liveness, FAISS path).
-- `app/core/types.py`: Định nghĩa các cấu trúc dữ liệu chung (`FaceResult`, `FaceBox`).
-
-## 7. Đồ thị gọi hàm & Phụ thuộc (Function Call Graph & Dependencies)
-
-```text
-Client -> app.main (FastAPI) -> app.api.v1.endpoints.checkin
-endpoints.checkin -> app.api.deps.get_checkin_service()
-app.api.deps -> Khởi tạo CheckinService (inject Singleton Pipeline, Repos)
-CheckinService.process_frame() -> FacePipeline.process()
-FacePipeline.process() -> SCRFDDetector, FaceAligner, LivenessCheck, FaceEmbedder
-CheckinService.process_frame() -> Matcher.match() -> FaissDB
-CheckinService.process_frame() -> AntiSpamService.is_spam()
-CheckinService.process_frame() -> CheckinRepository.log_checkin()
-```
-
-## 8. Các vấn đề tồn tại & Đề xuất Refactor (Issues & Refactoring Suggestions)
-
-### 1. Kiến trúc Integration với IS (IS Integration Architecture)
-
-- **Vấn đề**: File `app/integration/is_api_client.py` trống. Hiện tại chưa có luồng đẩy dữ liệu điểm danh về hệ thống IS.
-- **Đề xuất**:
-  - Triển khai `ISApiClient` để quản lý gọi HTTP request (sử dụng `httpx` async).
-  - Tích hợp gọi IS vào `CheckinService` sau bước `CheckinRepository.log_checkin()`.
-  - Thiết kế cơ chế Retry/DLQ (Dead Letter Queue) nếu hệ thống IS downtime, hoặc sử dụng Background Tasks của FastAPI để không block request trả về của Camera/Frontend.
-
--> Bỏ qua vấn đề này vì hiện tại dự án đang được cấu hình như là một backend service xử lý AI vì vậy không cần gọi ngược -> đề xuất xoá cả folder và file `app/integration/is_api_client.py`
-
-### 2. Quản lý Request/Response Schema
-
-- **Vấn đề**: `CheckinService` trả về kiểu `Dict` (`{"status": "SUCCESS", ...}`) thay vì sử dụng Pydantic Models. Điều này dễ dẫn đến lỗi khi tích hợp với Endpoint và API Documentation.
-- **Đề xuất**: Sử dụng Pydantic models (từ `app/api/schemas.py`) ngay trong tầng Service (ví dụ: `CheckinResult`, `CheckinError`) để đảm bảo Type Safety và Swagger UI rõ ràng.
-
--> Tiến hành theo đề xuất.
-
-### 3. Hiệu năng & Xử lý Đồng thời (Concurrency & Performance)
-
-- **Vấn đề**: `FacePipeline.process` chứa các model ONNX nặng. Dù ONNXRuntime có tối ưu, nhưng nếu nhiều Camera gửi request cùng lúc tới API `/checkin`, có thể gây nghẽn (Blocking IO/CPU bound).
-- **Đề xuất**:
-  - Nếu số lượng camera lớn, cần đưa `FacePipeline` vào ProcessPoolExecutor hoặc tách ra một worker service (ví dụ: Celery/Redis Queue) để không block Event Loop của FastAPI.
-  - Tạm thời với quy mô nhỏ: Đảm bảo sử dụng `run_in_threadpool` (hoặc cấu hình FastApi worker) để xử lý CPU-bound tasks.
-
--> Xử lý theo hướng sau:
-
-## SPEC: Optimize Concurrency for FacePipeline
-
-#### 1\. Mục tiêu
-
-- Tránh block FastAPI event loop
-
-- Giới hạn số lượng pipeline chạy đồng thời
-
-- Tối ưu cho VM 4vCPU
+- Storage Layer (`app/storage/`): Quản lý dữ liệu quan hệ (SQLite) và các Repository.
 
 ---
 
-#### 2\. Implementation
+### 2. Các vấn đề nghiêm trọng (Critical & High Issues)
 
-##### (1) Wrap pipeline bằng threadpool
-
-```python
-from fastapi.concurrency import run_in_threadpool
-
-async def run_pipeline(image):
-    return await run_in_threadpool(pipeline.process, image)
+```
+┌──────────┬──────────┬────────────────────────────────────────────────────────────┐
+│ Mức độ   │ Vấn đề   │ Chi tiết                                                   │
+├──────────┼──────────┼────────────────────────────────────────────────────────────┤
+│ CRITICAL │ Thiếu    │ Mặc dù verify_api_key đã được định nghĩa trong deps.py,    │
+│          │ xác thực │ nhưng nó chưa được áp dụng vào các route trong admin.py,   │
+│          │ API Key  │ checkin.py, v.v. Hệ thống hiện đang mở hoàn toàn.          │
+│ HIGH     │ Hiệu     │ Trong EnrollmentService.enroll, mỗi khi thêm một ảnh (5    │
+│          │ năng Ghi │ ảnh/lần), matcher.add_employee gọi db.save() để ghi toàn   │
+│          │ đĩa      │ bộ index (~512D x N) xuống đĩa. Việc này lặp lại 5 lần cho │
+│          │ FAISS    │ một yêu cầu đăng ký, gây lãng phí IO cực lớn.              │
+│ MEDIUM   │ Logic    │ FaissDB.delete sử dụng reconstruct để xây dựng lại index   │
+│          │ Xóa Nhân │ từ đầu. Cách này hoạt động với quy mô nhỏ nhưng có thể lỗi │
+│          │ viên     │ nếu index không hỗ trợ reconstruct hoặc trở nên rất chậm   │
+│          │          │ khi số lượng nhân viên tăng lên.                           │
+│ MEDIUM   │ Ràng     │ checkin_logs có khóa ngoại đến employees, nhưng khi không  │
+│          │ buộc     │ nhận diện được, hệ thống lưu employee_id="UNKNOWN". Hiện   │
+│          │ Khóa     │ tại SQLite chưa bật foreign_keys = ON nên chưa lỗi, nhưng  │
+│          │ ngoại    │ đây là thiết kế chưa chặt chẽ.                             │
+└──────────┴──────────┴────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-##### (2) Thêm semaphore global
+### 3. Nợ kỹ thuật & Điểm cần cải thiện (Technical Debt)
 
-```python
-import asyncio
+1. Xử lý Bất đồng bộ (Concurrency): Có sự không nhất quán khi sử dụng `run_in_threadpool` (trong `checkin.py`) và `asyncio.to_thread` (trong `admin.py`). Dù cả hai đều dùng thread pool nhưng nên thống nhất một cách tiếp cận.
 
-PIPELINE_CONCURRENCY = 2
-semaphore = asyncio.Semaphore(PIPELINE_CONCURRENCY)
-```
+2. Logic Upsert: Trong EnrollmentService, logic kiểm tra nhân viên tồn tại rồi mới cập nhật/thêm mới đang được viết ở tầng Service. Nên chuyển thành phương thức upsert trong EmployeeRepository.
 
----
+3. Hàm lỗi thời (Deprecated): AntiSpamService sử dụng `datetime.utcnow()`, hàm này đã bị đánh dấu lỗi thời từ Python 3.12. Nên chuyển sang `datetime.now(timezone.utc)`.
 
-##### (3) Apply vào endpoint/service
-
-```python
-async def process_frame(image):
-    async with semaphore:
-        result = await run_in_threadpool(pipeline.process, image)
-    return result
-```
+4. Magic Numbers: Nhiều ngưỡng (threshold) và giá trị cấu hình vẫn đang hardcode trong code (ví dụ: 0.7 trong EnrollmentService) thay vì lấy hoàn toàn từ settings.
 
 ---
 
-##### (4) Uvicorn config
+### 4. Đề xuất Hành động (Action Plan)
 
-```python
-uvicorn app.main:app --workers 2
-```
+Để hoàn thiện hệ thống trước khi tích hợp IS, tôi đề xuất thực hiện các bước sau:
 
----
+1. Bảo mật: Áp dụng Depends(verify_api_key) vào tất cả các Router hoặc Endpoint cần bảo vệ (đặc biệt là Admin và Enrollment).
 
-#### 3\. ONNX Runtime config (nếu có)
+2. Tối ưu FAISS: Chỉnh sửa Matcher để tách biệt thao tác add và save. Thêm phương thức bulk_add để chỉ save một lần duy nhất sau khi thêm tất cả embeddings của một nhân viên.
 
-```python
-session_options.intra_op_num_threads = 2
-session_options.inter_op_num_threads = 1
-```
+3. Chuẩn hóa Repository: Cải thiện EmployeeRepository với logic upsert và xử lý ngoại lệ (Exception) cụ thể hơn thay vì except Exception.
 
----
-
-#### 4\. Expected outcome
-
-- API không bị block
-
-- CPU usage ổn định
-
-- Hệ thống chịu được nhiều camera hơn
-
-### 4. Xử lý Lỗi & Exception (Error Handling)
-
-- **Vấn đề**: Không thấy cơ chế Global Exception Handler trong `main.py`. Nếu AI Pipeline crash (ví dụ Out of Memory), API sẽ trả về lỗi 500 không thân thiện.
-- **Đề xuất**: Thêm custom Exception classes (`FaceDetectionError`, `LivenessFailedException`) và bắt chúng tại tầng API hoặc Global Exception Handler để chuẩn hóa error payload JSON.
-
--> Tiến hành theo đề xuất.
-
-### 5. Magic Strings
-
-- **Vấn đề**: Các string trạng thái `"SUCCESS"`, `"FAILED"`, `"SPAM"`, `"UNRECOGNIZED"` đang hardcode.
-- **Đề xuất**: Định nghĩa `enum.Enum` (ví dụ: `CheckinStatus`) trong `app/core/types.py` để dùng chung.
-
--> Tiến hành theo đề xuất.
+4. Tích hợp IS: Đảm bảo các CheckinResponse và EnrollmentResponse khớp với đặc tả API của hệ thống IS (như đã nêu trong `docs/IS_Integration_API.md`). -> Bản này đã cũ, bỏ qua phần 4 này.

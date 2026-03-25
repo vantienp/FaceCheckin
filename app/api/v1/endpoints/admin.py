@@ -23,6 +23,27 @@ async def list_employees(
     """List all enrolled employees."""
     return repo.list_employees()
 
+@router.get("/employees/{employee_id}", response_model=EmployeeSchema)
+async def get_employee(
+    employee_id: str,
+    repo: EmployeeRepository = Depends(get_employee_repo)
+):
+    """Get detailed information for a single employee."""
+    employee = repo.get_employee(employee_id)
+    if not employee:
+        raise HTTPException(status_code=404, detail=f"Employee {employee_id} not found")
+    return employee
+
+@router.get("/employees/{employee_id}/logs", response_model=List[LogSchema])
+async def get_employee_logs(
+    employee_id: str,
+    limit: int = 50,
+    offset: int = 0,
+    repo: CheckinRepository = Depends(get_checkin_repo)
+):
+    """Get check-in logs for a specific employee."""
+    return repo.list_logs(employee_id=employee_id, limit=limit, offset=offset)
+
 @router.put("/employees/{employee_id}")
 async def update_employee(
     employee_id: str,

@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends
-from fastapi.concurrency import run_in_threadpool
 import asyncio
 from app.api.schemas import CheckinRequest, CheckinResponse
 from app.api.deps import get_checkin_service, get_ai_semaphore
@@ -30,8 +29,8 @@ async def process_checkin(
             
     # 2. Process check-in with concurrency limit
     async with semaphore:
-        # Use run_in_threadpool for CPU-bound AI task to avoid blocking event loop
-        result = await run_in_threadpool(service.process_frame, frame)
+        # Use asyncio.to_thread for CPU-bound AI task
+        result = await asyncio.to_thread(service.process_frame, frame)
         
     if not result:
         raise FaceDetectionError()

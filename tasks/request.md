@@ -1,16 +1,12 @@
 ### Request:
 
-Tôi có một file @docs/backend_api_specification.md , trong đó là một số các định nghĩa bổ sung các API cho hệ thống BE-AI Service, biến nó thành một service BE thực thụ.
+okay, tôi có một số yêu cầu thêm về các endpoint API này:
 
-Bản thân tài liệu này là tôi đi tham khảo chứ không phải một yêu cầu từ cấp trên hay BA, hay yêu cầu dự án.
+- thêm Get employee/{employee_id} để lấy thông tin 1 user.
+- thêm get employee_log/{employee_id} để lấy thông tin check-in của 1 user
+- đã kiểm tra được trạng thái của các model hay chưa? (Get health check model) để có thể kiểm tra và dễ dàng biết được model nào đang gặp lỗi khi có bug.
 
-Tôi cần bạn đứng ở vai trò một senior kỳ cựu nhìn nhận xem là có thật sự cần phải bổ sung hay không? nếu bổ sung thì được gì, ảnh hưởng đến hiệu năng hệ thống như thế nào? nếu không thì ảnh hưởng như thế nào? business logic ảnh hưởng như thế nào nếu thêm hoặc không?
-
-Service BE-AI này được định hướng trở thành một service chịu trách nhiệm chính cho việc thực hiện check-in bằng khuôn mặt cho nhân viên trong công ty, không lưu trữ nhiều vì phía BE của hệ thống Internal System (IS) sẽ là nơi lưu chính các vấn đề về data (ở server BE-AI này chỉ save data check-in ở SQLite trong 30 ngày sau đó sẽ reset, chỉ lưu data thông tin nhân viên và data embed của nhân viên đó). Mặc dù vậy vẫn cần những api quản lý thông tin, chỉnh sửa thông tin của user (data check-in không được chỉnh sửa) để phòng nhân sự có thể chỉnh sửa, những log, error QC check, dev debug,...
-
-Vì vậy ở vai trò senior của mình hãy phân tích xem những api và những trường dữ liệu trả về trong hệ thống hiện tại và file gợi ý @docs/backend_api_specification.md có phù hợp hay không? hoặc nên thêm cái nào, sửa cái nào,... để hệ thống tốt hơn.
-
-Sau khi đã phân tích hãy viết cho tôi một document tại folder @tasks/ nêu lên những phân tích, đề xuất.
+-> Tôi cần bạn lên plan chi tiết trước để duyệt trước khi tiến hành các thay đổi.
 
 ---
 

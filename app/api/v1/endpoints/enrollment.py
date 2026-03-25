@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends
-from fastapi.concurrency import run_in_threadpool
 import asyncio
 from app.api.schemas import EnrollmentBatchRequest, EnrollmentResponse
 from app.api.deps import get_enrollment_service, get_ai_semaphore
@@ -25,7 +24,7 @@ async def enroll_batch(
     
     embeddings = []
     
-    # 1. Process 5 Base64 images
+    # 1. Process Base64 images
     for i, b64 in enumerate(request.images_base64):
         frame = base64_to_cv2(b64)
         if frame is None:
@@ -33,7 +32,7 @@ async def enroll_batch(
         
         async with semaphore:
             # CPU-bound AI task
-            embedding = await run_in_threadpool(service.capture_pose, frame)
+            embedding = await asyncio.to_thread(service.capture_pose, frame)
             
         if embedding is None:
             raise FaceDetectionError(f"Face not detected in Base64 image {i+1}")
@@ -42,7 +41,7 @@ async def enroll_batch(
     # 2. Register employee
     # This involves DB and FAISS (CPU/IO)
     async with semaphore:
-        return await run_in_threadpool(
+        return await asyncio.to_thread(
             service.enroll,
             employee_id=request.employee_id,
             name=request.name,
