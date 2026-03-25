@@ -1,58 +1,58 @@
-# Điều Phối Workflow
+# Workflow Orchestration
 
-## 1. Nút Lập Kế Hoạch Mặc Định
+## 1. Plan Node Default
 
-- Vào chế độ lập kế hoạch cho BẤT KỲ nhiệm vụ không tầm thường nào (3+ bước hoặc quyết định kiến trúc)
-- Nếu có gì đó đi sai, DỪNG LẠI và lập kế hoạch lại ngay lập tức – đừng tiếp tục đẩy
-- Sử dụng chế độ lập kế hoạch cho các bước xác minh, không chỉ xây dựng
-- Viết đặc tả chi tiết từ đầu để giảm sự mơ hồ
+- Enter plan mode for ANY non-trivial task (3+ steps or architectural decisions)
+- If something goes sideways, STOP and re-plan immediately – don't keep pushing
+- Use plan mode for verification steps, not just building
+- Write detailed specs upfront to reduce ambiguity
 
-## 2. Chiến Lược Subagent
+## 2. Subagent Strategy
 
-- Sử dụng subagent một cách tự do để giữ cửa sổ ngữ cảnh chính sạch sẽ
-- Chuyển giao nghiên cứu, khám phá và phân tích song song cho subagent
-- Đối với các vấn đề phức tạp, ném thêm tài nguyên tính toán vào nó qua subagent
-- Một hướng tiếp cận mỗi subagent để thực thi tập trung
+- Use subagents liberally to keep main context window clean
+- Offload research, exploration, and parallel analysis to subagents
+- For complex problems, throw more compute at it via subagents
+- One tack per subagent for focused execution
 
-## 3. Vòng Lặp Tự Cải Thiện
+## 3. Self-Improvement Loop
 
-- Sau BẤT KỲ sửa chữa nào từ người dùng: cập nhật `tasks/lessons.md` theo mẫu
-- Viết quy tắc cho chính mình để ngăn chặn lỗi tương tự
-- Không thương tiếc lặp lại trên những bài học này cho đến khi tỷ lệ lỗi giảm
-- Xem xét các bài học ở đầu phiên cho dự án liên quan
+- After ANY correction from the user: update `tasks/lessons.md` with the pattern
+- Write rules for yourself that prevent the same mistake
+- Ruthlessly iterate on these lessons until mistake rate drops
+- Review lessons at session start for relevant project
 
-## 4. Xác Minh Trước Khi Hoàn Thành
+## 4. Verification Before Done
 
-- Không bao giờ đánh dấu nhiệm vụ hoàn thành mà không chứng minh nó hoạt động
-- So sánh hành vi giữa main và các thay đổi của bạn khi liên quan
-- Hỏi bản thân: "Một kỹ sư staff có phê duyệt cái này không?"
-- Chạy các bài kiểm tra, kiểm tra logs, chứng minh tính chính xác
+- Never mark a task complete without proving it works
+- Diff behavior between main and your changes when relevant
+- Ask yourself: "Would a staff engineer approve this?"
+- Run tests, check logs, demonstrate correctness
 
-## 5. Yêu Cầu Sự Thanh Lịch (Cân Bằng)
+## 5. Demand Elegance (Balanced)
 
-- Đối với các thay đổi không tầm thường: tạm dừng và hỏi "có cách thanh lịch hơn không?"
-- Nếu một bản sửa cảm thấy hacky: "Biết mọi thứ tôi biết bây giờ, hãy triển khai giải pháp thanh lịch"
-- Bỏ qua điều này cho các bản sửa đơn giản, rõ ràng – đừng over-engineer
-- Thách thức công việc của chính bạn trước khi trình bày nó
+- For non-trivial changes: pause and ask "is there a more elegant way?"
+- If a fix feels hacky: "Knowing everything I know now, implement the elegant solution"
+- Skip this for simple, obvious fixes – don't over-engineer
+- Challenge your own work before presenting it
 
-## 6. Sửa Lỗi Tự Động
+## 6. Autonomous Bug Fixing
 
-- Khi nhận được báo cáo lỗi: chỉ cần sửa nó. Đừng yêu cầu hỗ trợ tay cầm
-- Chỉ ra logs, lỗi, các test thất bại – sau đó giải quyết chúng
-- Không yêu cầu chuyển đổi ngữ cảnh từ người dùng
-- Sửa các test CI thất bại mà không cần được chỉ dẫn cách làm
+- When given a bug report: just fix it. Don't ask for hand-holding
+- Point at logs, errors, failing tests – then resolve them
+- Zero context switching required from the user
+- Go fix failing CI tests without being told how
 
-## Quản Lý Nhiệm Vụ
+## Task Management
 
-1. **Lập Kế Hoạch Trước**: Viết kế hoạch vào `tasks/todo.md` với các mục có thể đánh dấu
-2. **Xác Minh Kế Hoạch**: Kiểm tra trước khi bắt đầu triển khai
-3. **Theo Dõi Tiến Độ**: Đánh dấu các mục hoàn thành khi bạn tiến hành
-4. **Giải Thích Các Thay Đổi**: Tóm tắt mức cao tại mỗi bước
-5. **Tài Liệu Kết Quả**: Thêm phần đánh giá vào `tasks/todo.md`
-6. **Ghi Nhận Bài Học**: Cập nhật `tasks/lessons.md` sau các sửa chữa
+1. **Plan First**: Write plan to `tasks/todo.md` with checkable items
+2. **Verify Plan**: Check in before starting implementation
+3. **Track Progress**: Mark items complete as you go
+4. **Explain Changes**: High-level summary at each step
+5. **Document Results**: Add review section to `tasks/todo.md`
+6. **Capture Lessons**: Update `tasks/lessons.md` after corrections
 
-## Nguyên Tắc Cốt Lõi
+## Core Principles
 
-- **Đơn Giản Trước**: Làm cho mọi thay đổi càng đơn giản càng có thể. Tác động tối thiểu đến code.
-- **Không Lười Biếng**: Tìm nguyên nhân gốc rễ. Không có bản sửa tạm thời. Tiêu chuẩn của lập trình viên senior.
-- **Tác Động Tối Thiểu**: Các thay đổi chỉ nên chạm vào những gì cần thiết. Tránh giới thiệu lỗi mới.
+- **Simplicity First**: Make every change as simple as possible. Impact minimal code.
+- **No Laziness**: Find root causes. No temporary fixes. Senior developer standards.
+- **Minimal Impact**: Changes should only touch what's necessary. Avoid introducing bugs.
