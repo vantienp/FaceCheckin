@@ -1,5 +1,5 @@
 import asyncio
-from fastapi import Security, HTTPException, status
+from fastapi import Security, HTTPException, status, Request, Depends
 from fastapi.security import APIKeyHeader
 from app.storage.sqlite_db import SQLiteDB
 from app.storage.employee_repo import EmployeeRepository
@@ -22,51 +22,62 @@ def verify_api_key(api_key: str = Security(api_key_header)):
         )
     return api_key
 
-# Singletons for heavy AI models/databases
-_db = SQLiteDB()
-_faiss_db = FaissDB()
-_pipeline = FacePipeline()
-
 # Semaphore to limit concurrent AI processing (e.g., 2 concurrent requests)
 _ai_semaphore = asyncio.Semaphore(2)
 
-def get_db() -> SQLiteDB:
-    return _db
+def get_db(request: Request) -> SQLiteDB:
+    return request.app.state.db
 
-def get_employee_repo() -> EmployeeRepository:
-    return EmployeeRepository(_db)
+def get_employee_repo(request: Request) -> EmployeeRepository:
+    """Dependency to get EmployeeRepository from app state."""
+    return request.app.state.employee_repo
 
-def get_checkin_repo() -> CheckinRepository:
-    return CheckinRepository(_db)
+def get_checkin_repo(request: Request) -> CheckinRepository:
+    """Dependency to get CheckinRepository from app state."""
+    return request.app.state.checkin_repo
 
-def get_faiss_db() -> FaissDB:
-    return _faiss_db
+def get_faiss_db(request: Request) -> FaissDB:
+    """Dependency to get FaissDB from app state via matcher."""
+    return request.app.state.matcher.db
 
-def get_matcher() -> Matcher:
-    return Matcher(_faiss_db)
+def get_matcher(request: Request) -> Matcher:
+    """Dependency to get Matcher from app state."""
+    return request.app.state.matcher
 
-def get_pipeline() -> FacePipeline:
-    return _pipeline
+def get_pipeline(request: Request) -> FacePipeline:
+    """Dependency to get FacePipeline from app state."""
+    return request.app.state.pipeline
 
 def get_ai_semaphore() -> asyncio.Semaphore:
     return _ai_semaphore
 
-def get_anti_spam() -> AntiSpamService:
-    return AntiSpamService(get_checkin_repo())
+def get_anti_spam(checkin_repo: CheckinRepository = Depends(get_checkin_repo)) -> AntiSpamService:
+    return AntiSpamService(checkin_repo)
 
-def get_checkin_service() -> CheckinService:
+def get_checkin_service(
+    pipeline: FacePipeline = Depends(get_pipeline),
+    matcher: Matcher = Depends(get_matcher),
+    checkin_repo: CheckinRepository = Depends(get_checkin_repo),
+    employee_repo: EmployeeRepository = Depends(get_employee_repo),
+    anti_spam: AntiSpamService = Depends(get_anti_spam)
+) -> CheckinService:
     return CheckinService(
-        pipeline=get_pipeline(),
-        matcher=get_matcher(),
-        checkin_repo=get_checkin_repo(),
-        employee_repo=get_employee_repo(),
-        anti_spam=get_anti_spam()
+        pipeline=pipeline,
+        matcher=matcher,
+        checkin_repo=checkin_repo,
+        employee_repo=employee_repo,
+        anti_spam=anti_spam
     )
 
-def get_enrollment_service() -> EnrollmentService:
+def get_enrollment_service(
+    pipeline: FacePipeline = Depends(get_pipeline),
+    matcher: Matcher = Depends(get_matcher),
+    employee_repo: EmployeeRepository = Depends(get_employee_repo),
+    checkin_repo: CheckinRepository = Depends(get_checkin_repo)
+) -> EnrollmentService:
     return EnrollmentService(
-        pipeline=get_pipeline(),
-        matcher=get_matcher(),
-        employee_repo=get_employee_repo(),
-        checkin_repo=get_checkin_repo()
+        pipeline=pipeline,
+        matcher=matcher,
+        employee_repo=employee_repo,
+        checkin_repo=checkin_repo
     )

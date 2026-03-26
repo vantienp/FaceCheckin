@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+htmlcov/
+.icienv/
+venv/
+
+# Project specific
+data/
+logs/
+tests/
+docs/
+.git/
+.gitignore
+.gemini/
+.geminiignore
+GEMINI.md
+Agent.md
+SKILL_GUIDE.md
+tasks/
+
+# Environment
+.env
+.env.production
+.env.staging
+
+# OS
+.DS_Store
+Thumbs.db

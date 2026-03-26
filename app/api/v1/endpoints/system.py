@@ -12,25 +12,16 @@ logger = get_logger("SystemAPI")
 START_TIME = time.time()
 
 @router.get("/health")
-async def health_check():
+async def health_check(
+    faiss_db = Depends(get_faiss_db),
+    pipeline = Depends(get_pipeline)
+):
     """Monitor system health."""
     # Check FAISS
-    faiss_status = False
-    try:
-        from app.api.deps import get_faiss_db
-        db = get_faiss_db()
-        faiss_status = db.index.ntotal >= 0
-    except:
-        faiss_status = False
+    faiss_status = faiss_db.index.ntotal >= 0
 
     # Check Pipeline/Models
-    model_status = False
-    try:
-        from app.api.deps import get_pipeline
-        pipeline = get_pipeline()
-        model_status = pipeline.detector is not None
-    except:
-        model_status = False
+    model_status = pipeline.detector is not None
 
     return {
         "status": "healthy" if faiss_status and model_status else "degraded",
@@ -39,7 +30,7 @@ async def health_check():
         "memory_usage": psutil.virtual_memory().percent,
         "models_loaded": model_status,
         "faiss_loaded": faiss_status,
-        "faiss_count": get_faiss_db().index.ntotal if faiss_status else 0
+        "faiss_count": faiss_db.index.ntotal if faiss_status else 0
     }
 
 @router.get("/health/models")

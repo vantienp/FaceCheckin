@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 import os
 import sys
 import asyncio
+import numpy as np
 
 # Add root to path
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -13,7 +14,12 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.core.logger import get_logger
 from app.api.v1.api_router import api_router
 from app.core.exceptions import AIBackendException
-from app.api.deps import get_employee_repo, get_matcher
+from app.storage.sqlite_db import SQLiteDB
+from app.storage.employee_repo import EmployeeRepository
+from app.storage.checkin_repo import CheckinRepository
+from app.recognition.faiss_db import FaissDB
+from app.recognition.matcher import Matcher
+from app.pipeline.face_pipeline import FacePipeline
 
 logger = get_logger("AI-BE")
 
@@ -22,10 +28,21 @@ async def lifespan(app: FastAPI):
     # Startup logic
     logger.info("AI Backend Service starting up...")
     
-    # Rebuild FAISS index from SQLite on startup to ensure consistency
+    # 1. Initialize DB and Repositories
+    db = SQLiteDB()
+    app.state.db = db
+    app.state.employee_repo = EmployeeRepository(db)
+    app.state.checkin_repo = CheckinRepository(db)
+    
+    # 2. Initialize AI Components
+    faiss_db = FaissDB()
+    app.state.matcher = Matcher(faiss_db)
+    app.state.pipeline = FacePipeline()
+    
+    # 3. Rebuild FAISS index from SQLite on startup to ensure consistency
     try:
-        emp_repo = get_employee_repo()
-        matcher = get_matcher()
+        emp_repo = app.state.employee_repo
+        matcher = app.state.matcher
         
         # Use to_thread for CPU-heavy rebuild
         all_embeddings = await asyncio.to_thread(emp_repo.get_all_embeddings)
@@ -34,8 +51,16 @@ async def lifespan(app: FastAPI):
             logger.info(f"FAISS index synchronized with SQLite ({len(all_embeddings)} embeddings loaded).")
         else:
             logger.info("No embeddings found in SQLite. FAISS index initialized empty.")
+            
+        # 4. Model Warm-up (Inference with dummy image to init ONNX engine)
+        logger.info("Starting model warm-up...")
+        dummy_img = np.zeros((480, 640, 3), dtype=np.uint8)
+        # Warm up detector
+        _ = app.state.pipeline.detector.detect(dummy_img)
+        logger.info("Model warm-up completed.")
+        
     except Exception as e:
-        logger.error(f"Failed to synchronize FAISS index on startup: {e}")
+        logger.error(f"Failed to initialize AI components: {e}")
 
     yield
     # Shutdown logic
