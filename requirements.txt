@@ -1,0 +1,12 @@
+onnxruntime
+onnx
+opencv-python-headless
+numpy
+pyyaml
+faiss-cpu
+scikit-image
+fastapi
+uvicorn
+pydantic
+Jinja2
+python-multipart

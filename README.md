@@ -6,9 +6,36 @@ This project is designed to facilitate the company's internal check-in system us
 
 ## Project Structure
 
-- **notebooks/**: Contains Jupyter notebooks for testing and development (e.g., `test_yolo26.ipynb`).
-- **rtsp_output/**: Directory for storing RTSP stream outputs.
-- **src/**: Contains the main source code (e.g., `test_cam.py`).
+```
+├── app/
+│   ├── main.py
+│   ├── config/
+│   ├── core/
+│   ├── capture/
+│   ├── vision/
+│   ├── ai/
+│   ├── recognition/
+│   ├── services/
+│   ├── integration/
+│   └── storage/
+│
+├── models/
+│   ├── scrfd_500m_int8.onnx
+│   ├── minifasnet.onnx
+│   └── mobilefacenet.onnx
+│
+├── data/
+│   ├── embeddings.pkl
+│   └── logs/
+│
+├── scripts/
+│   ├── benchmark.py
+│   └── export_models.py
+│
+├── tests/
+├── requirements.txt
+└── README.md
+```
 
 ## Setup Instructions
 

@@ -438,3 +438,34 @@ pyrightconfig.json
 .ionide
 
 # End of https://www.toptal.com/developers/gitignore/api/pydev,python,visualstudiocode,jupyternotebooks,pycharm,pycharm+iml,pycharm+all
+
+# Custom
+# data/*.db
+# data/*.index
+# data/*.pkl
+# data/test_*.db
+# data/test_*.index
+# data/test_*.pkl
+# data/debug/*
+# !data/debug/.gitkeep
+
+# # Logs
+# # data/logs/*.log
+# # *.log
+
+# docs/plans/
+
+# # models/image/
+
+# GEMINI.md
+# Agent.md
+
+# tasks/
+
+# src/
+
+# scripts/
+
+# skills/
+
+# docs/setupclaude.md
