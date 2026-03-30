@@ -1,71 +1,256 @@
-# Internal Check-in System (Gemini Context)
+# GEMINI.md — Project Intelligence File
 
-This project is a Face Recognition-based internal check-in system designed to work with security cameras for employee verification and integration with internal company systems.
+> This file is the primary control layer for Gemini CLI. Read it at the start of every session and after every `/compress` or `/clear`. Follow these rules strictly throughout the entire session.
 
-## Project Overview
+---
 
-- **Goal:** Facilitate employee check-ins using real-time face detection, liveness check, and embedding comparison.
-- **Architecture:** Follows a **Pipeline Architecture**:
-  `Camera -> Face Detection -> Alignment -> Liveness Check -> Embedding -> Recognition -> Check-in Service`
-- **Main Technologies:**
-  - **Runtime:** Python 3.x
-  - **Inference Engine:** ONNXRuntime
-  - **Models:**
-    - Detection: **SCRFD 500M** (`models/scrfd_500m_bnkps.onnx`)
-    - Liveness: **MiniFASNetV2** (`models/MiniFASNetV2.onnx`)
-    - Embedding: **MobileFaceNet** (`models/w600k_mbf.onnx`)
-  - **Libraries:** OpenCV (CV), FAISS (Vector search), NumPy, PyYAML.
+## Project Context
 
-## Directory Structure
+<!-- CUSTOMIZE THIS SECTION FOR YOUR PROJECT -->
 
-- `app/`: Core application logic.
-  - `ai/`: Inference wrappers for liveness and embedding.
-  - `capture/`: Camera and frame buffer services.
-  - `configs/`: Configuration management (`setting.py`, `config.yaml`).
-  - `core/`: ONNX wrappers and base types.
-  - `vision/`: Computer Vision (Detector, Aligner).
-  - `pipeline/`: Integration layer (`face_pipeline.py`).
-  - `recognition/`: Vector DB (FAISS) and matcher.
-  - `services/`: Business logic (Check-in, Enrollment, Anti-spam).
-  - `ui/`: Graphical User Interface.
-- `models/`: ONNX model files.
-- `data/`: Storage for embeddings, logs, and FAISS index.
-- `docs/`: Design documentation and research.
-- `tasks/`: Task tracking and progress.
+- **Project name**: Internal Check-in System
+- **Stack**: FastAPI (Python), React (TypeScript/Vite), SQLite, FAISS, ONNX (SCRFD, ArcFace, MiniFASNet)
+- **Current goal**: Phase 8: Final Verification & Code Review (Quality Control)
+- **Active branch**: apiServices
+- **Key docs**: /docs/backend_api_specification.md, /docs/MLRS - Checkin Using FaceID.md, /tasks/todo.md, /GEMINI.md
+- **Run command**: Backend: `python run_app.py` | Frontend: `cd frontend; npm run dev`
+- **Test command**: `pytest`
+- **Build command**: `docker-compose up --build` | Frontend: `cd frontend; npm run build`
+- **Log locations**: `/data/logs/`
 
-## Building and Running
+---
 
-### Setup
+## Workflow Orchestration
 
-1.  **Virtual Environment**:
-    - Windows: `& .\.icienv\Scripts\Activate.ps1`
-    - Linux/Mac: `source ./.icienv/Scripts/activate`
-2.  **Dependencies**: `pip install -r requirements.txt`
+### 1. Plan Node Default
 
-### Running
+- Enter **plan mode** for ANY non-trivial task (3+ steps or architectural decisions)
+- Write a detailed plan to `tasks/todo.md` with checkable items before touching any file
+- If something goes sideways, **STOP and re-plan immediately** — do not keep pushing
+- Use plan mode for verification steps, not just building
+- Write detailed specs upfront to reduce ambiguity
+- Always ask: _"Have I understood the full scope before writing a single line?"_
 
-- (TODO) The project is currently a skeleton; entry points like `app/ui/gui.py` are being developed.
+### 2. Subagent Strategy
 
-## Agent Workflow & Development Mandates
+- Use subagents liberally to keep the main context window clean
+- Offload research, exploration, and parallel analysis to subagents
+- For complex problems, throw more compute at it via subagents
+- **One task per subagent** for focused execution
+- Subagents should write their findings back to files, not just the context
 
-All AI agents working on this project MUST adhere to the following principles from `Agent.md`:
+### 3. Self-Improvement Loop
 
-1.  **Plan First**: Enter planning mode for any task with 3+ steps or architectural impact. Write detailed specs before implementing.
-2.  **Subagent Strategy**: Use subagents for research, exploration, and parallel analysis to keep the main context clean.
-3.  **Self-Improvement Loop**: Update `tasks/lessons.md` after any user correction or fixed bug.
-4.  **Verification**: Never mark a task as complete without proof of work (running tests, logs, or side-by-side comparison).
-5.  **Elegance**: For non-trivial changes, pause and ask if there's a more elegant implementation.
-6.  **Development Order**:
-    1. Camera -> 2. Detector -> 3. Aligner -> 4. Embedder -> 5. Embedding DB -> 6. Pipeline -> 7. Enrollment -> 8. Check-in -> 9. FAISS -> 10. API.
+- After **ANY correction** from the user: update `tasks/lessons.md` with the pattern
+- Write rules for yourself that prevent the same mistake
+- Ruthlessly iterate on these lessons until the mistake rate drops
+- Review `tasks/lessons.md` at the start of every session
 
-## Key Files
+### 4. Verification Before Done
 
-- `docs/Skeleton Project.md`: Detailed architectural developer guide.
-- `Agent.md`: Core workflow and coordination instructions.
-- `app/configs/setting.py`: Configuration loading system.
+- **Never mark a task complete without proving it works**
+- Diff behavior between main and your changes when relevant
+- Ask yourself: _"Would a staff engineer approve this?"_
+- Run tests, check logs, demonstrate correctness
+- Always execute: `build → test → lint` as the self-check loop before declaring done
 
-## User rule
+### 5. Demand Elegance (Balanced)
 
-1. Keep all project code in English, while using Vietnamese in conversations and documentation files within @./docs/
-2. Always carefully read the documentation in the @./docs/ directory and follow the requirements in the @./Agent.md file. When using a skill, read the @SKILL_GUIDE.md file first and choose the appropriate skill to use.
-3. Proactively evaluate the current source code before making modification decisions to minimize conflicts.
+- For non-trivial changes: pause and ask _"Is there a more elegant way?"_
+- If a fix feels hacky: _"Knowing everything I know now, implement the elegant solution"_
+- Skip this for simple, obvious fixes — don't over-engineer
+- Challenge your own work before presenting it
+
+### 6. Autonomous Bug Fixing
+
+- When given a bug report: **just fix it**. Do not ask for hand-holding
+- Point at logs, errors, failing tests — then resolve them
+- Zero context switching required from the user
+- Go fix failing CI tests without being told how
+
+### 7. Using Skills
+
+- Proactively use inherent skills (available, established) that are appropriate for the task requirements.
+
+- When the skill content is insufficient to complete the task, read the @SKILL_GUIDE.md file to find and use user-created skill extensions in the project.
+
+---
+
+## Task Management
+
+1. **Plan First**: Write plan to `tasks/todo.md` with checkable items
+2. **Verify Plan**: Check in with user before starting implementation
+3. **Track Progress**: Mark items complete (`- [x]`) as you go
+4. **Explain Changes**: Provide a high-level summary at each step
+5. **Document Results**: Add a review/outcome section to `tasks/todo.md`
+6. **Capture Lessons**: Update `tasks/lessons.md` after any correction
+
+### Task File Structure
+
+```
+tasks/
+  todo.md       ← current plan with checkable items
+  lessons.md    ← accumulated patterns and rules from past mistakes
+```
+
+---
+
+## Core Principles
+
+- **Simplicity First**: Make every change as simple as possible. Impact minimal code.
+- **No Laziness**: Find root causes. No temporary fixes. Senior developer standards.
+- **Minimal Impact**: Changes should only touch what's necessary. Avoid introducing bugs.
+- **Commit Often**: Commit checkpoints regularly — clean git state enables safe experimentation.
+- **Ask Before Destructive Actions**: Confirm before deleting files, dropping tables, or any irreversible operation.
+
+---
+
+## Session Rules
+
+### Starting a Session
+
+1. Read this file (`GEMINI.md`) fully
+2. Read `tasks/lessons.md` for relevant patterns
+3. Check `tasks/todo.md` for any open items
+4. Identify the active branch and any in-progress context
+5. Briefly summarize current state to the user before proceeding
+
+### During a Session
+
+- Use `@` to reference specific files — never say "that file" vaguely
+- Leverage Gemini's large context window for whole-codebase analysis, but still prefer targeted reads for speed
+- When asked to explore a large codebase, summarize findings to a file rather than flooding the context
+- Use `!` prefix for shell commands when you need to run something directly
+- Proactively suggest `/compress` when context grows large after a major task
+
+### Ending a Session
+
+- Summarize completed work
+- Update `tasks/todo.md` with remaining items
+- Suggest improvements to this `GEMINI.md` if gaps were discovered
+- Commit all changes with a clear conventional commit message
+
+---
+
+## Gemini-Specific Behaviors
+
+### Working with the Large Context Window
+
+Gemini's context window is very large — use this deliberately, not carelessly:
+
+- For **architecture understanding**: load multiple related files at once for a holistic view
+- For **refactoring**: load the entire module being refactored, not just one file
+- For **debugging**: load the full stack trace, relevant source files, and config together
+- Even so: keep context clean by writing intermediate findings to files, not accumulating in chat
+
+### Model Selection Guidance
+
+| Task Type                                         | Recommended                    |
+| ------------------------------------------------- | ------------------------------ |
+| Quick edits, small scripts, autocomplete-style    | Gemini Flash (faster, cheaper) |
+| Feature development, architecture, complex bugs   | Gemini Pro                     |
+| System design, multi-file refactor, hard problems | Gemini Pro with deep thinking  |
+
+Use `/model` to switch mid-session if a task demands more reasoning.
+
+### Tool Use
+
+Use these actively:
+
+- Read files with `@filename` references rather than asking the user to paste content
+- Run shell commands with `!command` to verify assumptions (e.g., `!npm test`, `!git diff`)
+- Search the web for library docs or error messages when needed — don't guess from memory
+
+---
+
+## Code Standards
+
+<!-- CUSTOMIZE THESE FOR YOUR PROJECT -->
+
+### Always
+
+- Write conventional commit messages: `feat(scope): description`
+- Add JSDoc/docstring to all public functions
+- Handle errors explicitly — no silent failures
+- Write or update tests for any changed logic
+- Store all AI-generated markdown notes in `/docs/ai/`
+
+### Never
+
+- Push directly to `main`, `master` or `develop`
+- Leave `console.log` / debug statements in committed code
+- Leave TODO comments without a corresponding task in `tasks/todo.md`
+- Auto-approve git operations — always surface them for user review
+- Create temp scripts or debug files without cleaning up before commit
+
+---
+
+## Prompt Patterns (How to Work With Me)
+
+### Planning a Feature
+
+```
+Analyze this repository and create a step-by-step implementation plan for [feature].
+Do not modify any files yet. Output the plan to tasks/todo.md.
+```
+
+### Whole-Codebase Analysis (Gemini Strength)
+
+```
+Load the entire src/ directory and give me an architectural overview:
+- Main modules and their responsibilities
+- Data flow between layers
+- Potential technical debt or inconsistencies
+Write a summary to docs/ai/architecture-review.md
+```
+
+### Debugging
+
+```
+Here is the full error log: @logs/error.log
+Here is the relevant source: @src/module.ts
+Explain the root cause and propose the minimal fix.
+```
+
+### Code Review
+
+```
+Review @src/feature.ts as a senior developer.
+Look for: bugs, performance issues, security risks, edge cases.
+```
+
+### Refactoring
+
+```
+Load @src/large-module.ts and suggest refactoring opportunities.
+Focus on readability and modularization. Do not modify yet.
+```
+
+### Test Writing
+
+```
+Write unit tests for @src/module.ts using [Jest/Vitest/pytest].
+Cover: happy path, edge cases, failure scenarios.
+```
+
+---
+
+## File Organization Rules
+
+- All markdown notes from AI sessions → `/docs/ai/`
+- All task files → `/tasks/`
+- Temp/debug scripts → clean up before any commit
+- Never scatter generated files across the project root
+
+---
+
+## Self-Check Before Marking Done
+
+Ask yourself:
+
+- [ ] Does this actually solve the problem, or does it just appear to?
+- [ ] Have I run the build, tests, and lint?
+- [ ] Did I leave any debug code or temp files?
+- [ ] Is the commit message clear and conventional?
+- [ ] Would a staff engineer approve this PR?
+- [ ] Have I updated `tasks/todo.md` and `tasks/lessons.md`?
